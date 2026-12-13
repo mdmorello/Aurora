@@ -1334,10 +1334,88 @@ export interface SdrStatus {
   mode: string | null;
   /** Le chiavette collegate adesso, come compaiono nell'elenco degli ingressi. */
   devices: string[];
+  /** Le stesse chiavette con indice e numero di serie (assenti con un motore vecchio). */
+  dongles?: SdrDongle[];
+  /** Livello dell'IQ all'ingresso della chiavetta (dBFS), solo in ricezione. */
+  level_dbfs?: number | null;
+  /** Parte dei campioni al limite del convertitore (0-1), solo in ricezione. */
+  clipped?: number | null;
+  /** Campioni ricevuti dall'accensione del ricevitore. */
+  samples?: number;
+}
+
+export interface SdrDongle {
+  index: number;
+  name: string;
+  serial: string | null;
 }
 
 export async function getSdrStatus(): Promise<SdrStatus> {
   return (await (await request('/sdr/status')).json()) as SdrStatus;
+}
+
+export type SdrAgc = 'off' | 'slow' | 'fast';
+export type SdrGroupId = 'digital' | 'voice' | 'other';
+
+export interface SdrModeGroup {
+  agc: SdrAgc;
+  low_hz: number;
+  high_hz: number;
+}
+
+/** Le impostazioni della chiavetta RTL-SDR (`sdr.json`). */
+export interface SdrSettings {
+  /** Guadagno in dB (0-49,6); `null` = automatico. */
+  gain_db: number | null;
+  ppm: number;
+  bias_tee: boolean;
+  offset_hz: number;
+  /** Numero di serie della chiavetta; `null` = la prima trovata. */
+  serial: string | null;
+  /** Guadagno fisso dell'audio dove l'AGC e' spento. */
+  digital_gain_db: number;
+  groups: Record<SdrGroupId, SdrModeGroup>;
+}
+
+export interface SdrSettingsDoc {
+  settings: SdrSettings;
+  defaults: SdrSettings;
+}
+
+export interface SdrSettingsResult {
+  settings: SdrSettings;
+  applied: { live: boolean; reopened: boolean };
+}
+
+export type SdrCheck = 'ok' | 'failed' | 'skipped';
+
+export interface SdrTestReport {
+  found: SdrCheck;
+  opened: SdrCheck;
+  samples: SdrCheck;
+  level: SdrCheck;
+  level_hint: 'low' | 'good' | 'high' | null;
+  level_dbfs: number | null;
+  clipped: number | null;
+  device: string | null;
+  branch: SdrBranch | null;
+  rate: number | null;
+  live: boolean;
+  message: string | null;
+}
+
+export async function getSdrSettings(): Promise<SdrSettingsDoc> {
+  return (await (await request('/sdr/settings')).json()) as SdrSettingsDoc;
+}
+
+/** Salva e applica: guadagno, ppm, bias-T, AGC e bande a caldo; spostamento e chiavetta riaprono la ricezione. Solo da questo PC. */
+export async function putSdrSettings(settings: SdrSettings): Promise<SdrSettingsResult> {
+  return (await (await request('/sdr/settings', { ...jsonInit(settings), method: 'PUT' })).json()) as SdrSettingsResult;
+}
+
+/** La prova della chiavetta passo per passo (circa un secondo). */
+export async function postSdrTest(): Promise<SdrTestReport> {
+  return (await (await request('/sdr/test', { method: 'POST' })).json()) as SdrTestReport;
 }
 
 /** Apre i dispositivi nuovi, li applica e salva solo cio' che e' riuscito. */

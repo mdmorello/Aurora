@@ -326,6 +326,51 @@ html.sw-lock,html.sw-lock body{overflow:hidden}
 .sdr-text { margin-top: 0; }
 .sdr-result { margin: 6px 0 0; padding: 0; list-style: none; font-size: 11.5px; opacity: .8; }
 .sdr-result--bad { color: var(--danger, #e5534b); opacity: 1; }
+/* pagina Chiavetta RTL-SDR: barra del livello a tre zone, tabella dei gruppi di modi, esito della prova. Solo variabili del tema (chiaro e scuro) */
+.rtl-page .rtl-off { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0; }
+.rtl-page .glass.chip { height: 28px; padding: 0 12px; font-size: 12.5px; }
+.rtl-detail { margin: 4px 0 0; font-size: 12px; line-height: 1.35; }
+.rtl-value { min-width: 5.5em; text-align: right; font-variant-numeric: tabular-nums; }
+.rtl-error { display: block; flex-basis: 100%; font-size: 11.5px; font-weight: 600; color: var(--danger); }
+.rtl-page input[aria-invalid='true'] { border-color: var(--danger); outline-color: var(--danger); }
+.rtl-level { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.rtl-meter {
+  position: relative; display: block; height: 12px; border-radius: 6px; overflow: hidden;
+  border: 1px solid var(--border);
+  /* le tre zone sotto la barra: debole fino a -40 dBFS (33 %), buono fino a -8 (87 %), troppo forte oltre */
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--warn) 18%, transparent) 0 33.3%,
+    color-mix(in srgb, var(--ok) 18%, transparent) 33.3% 86.7%,
+    color-mix(in srgb, var(--danger) 18%, transparent) 86.7% 100%);
+}
+.rtl-meter-fill { position: absolute; inset: 0 auto 0 0; border-radius: 6px; transition: width .25s ease-out; }
+.rtl-meter--low .rtl-meter-fill { background: var(--warn); }
+.rtl-meter--good .rtl-meter-fill { background: var(--ok); }
+.rtl-meter--high .rtl-meter-fill { background: var(--danger); }
+.rtl-level-text { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.rtl-zone--low { color: var(--warn); }
+.rtl-zone--good { color: var(--ok); }
+.rtl-zone--high { color: var(--danger); }
+.rtl-dongles { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; }
+.rtl-groups { display: grid; gap: 6px; margin-top: 8px; }
+.rtl-groups-row { display: grid; grid-template-columns: minmax(12rem, 1.4fr) minmax(9rem, .8fr) minmax(14rem, 1.2fr); gap: 8px; align-items: center; }
+.rtl-groups-head { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.rtl-group-name { font-size: 12.5px; }
+.rtl-band { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rtl-band input { width: 6.5em; }
+.rtl-steps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12.5px; }
+.rtl-step { display: grid; grid-template-columns: 1.4em 1fr auto; gap: 6px; align-items: center; }
+.rtl-step-mark { font-weight: 700; text-align: center; }
+.rtl-step-value { font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.rtl-step--ok .rtl-step-mark { color: var(--ok); }
+.rtl-step--failed .rtl-step-mark, .rtl-step--failed .rtl-step-value { color: var(--danger); }
+.rtl-step--skipped { opacity: .7; }
+.rtl-driver { margin: 6px 0; padding-left: 20px; font-size: 12.5px; line-height: 1.4; display: grid; gap: 4px; }
+@media (max-width: 760px) {
+  .rtl-groups-row { grid-template-columns: 1fr; }
+  .rtl-groups-head { display: none; }
+}
+
 
 /* Automazioni: testata sempre visibile, cinque blocchi a griglia, registro colorato e compatto */
 .au-page{gap:10px;--au-go:#43d17a}
