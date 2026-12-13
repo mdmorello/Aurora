@@ -986,6 +986,7 @@ rtl.saved.off,Saved: it applies when the receiver is on.,Opgeslagen: geldt als d
 rtl.test.run,Test the dongle,Dongle testen
 rtl.test.running,Testing…,Bezig met testen…
 tip.rtl.test,"Checks in about a second that the dongle is there, opens, sends samples and at what level. With the receiver on it uses that; otherwise it opens the dongle for a moment and closes it.","Controleert in ongeveer een seconde of de dongle er is, opent, samples stuurt en met welk niveau. Staat de ontvanger aan, dan gebruikt hij die; anders opent hij de dongle even en sluit hem weer."
+rtl.test.error,Test did not run: {reason},Test niet uitgevoerd: {reason}
 rtl.test.found,Dongle found,Dongle gevonden
 rtl.test.opened,It opens,Hij opent
 rtl.test.samples,Samples arrive,Samples komen binnen

@@ -986,6 +986,7 @@ rtl.saved.off,Saved: it applies when the receiver is on.,"Сохранено: в
 rtl.test.run,Test the dongle,Проверить донгл
 rtl.test.running,Testing…,Проверка…
 tip.rtl.test,"Checks in about a second that the dongle is there, opens, sends samples and at what level. With the receiver on it uses that; otherwise it opens the dongle for a moment and closes it.","За секунду проверяет, что донгл на месте, открывается, присылает отсчёты и с каким уровнем. Если приёмник включён, использует его; иначе ненадолго открывает донгл и снова закрывает."
+rtl.test.error,Test did not run: {reason},Проверка не выполнена: {reason}
 rtl.test.found,Dongle found,Донгл найден
 rtl.test.opened,It opens,Открывается
 rtl.test.samples,Samples arrive,Отсчёты поступают

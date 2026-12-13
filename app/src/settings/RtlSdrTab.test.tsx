@@ -140,6 +140,13 @@ describe('RtlSdrTab', () => {
     expect(await screen.findByText('Tutto a posto: RTL-SDR Blog V4 (R828D), 2.40 milioni di campioni al secondo.')).toBeInTheDocument();
   });
 
+  it('says why the test did not run (for example not from this PC)', async () => {
+    vi.mocked(postSdrTest).mockRejectedValue(new ApiError(403, 'local_only'));
+    render(<RtlSdrTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Prova la chiavetta' }));
+    expect(await screen.findByText('Prova non riuscita: local_only')).toBeInTheDocument();
+  });
+
   it('warns about a chosen dongle that is not plugged in and about shared serial numbers', async () => {
     vi.mocked(getSdrSettings).mockResolvedValue({ settings: { ...clone(DEFAULTS), serial: '00000009' }, defaults: clone(DEFAULTS) });
     vi.mocked(getSdrStatus).mockResolvedValue({ ...STATUS, dongles: [STATUS.dongles![0]!, { index: 1, name: 'Generic RTL2832U', serial: '00000001' }] });

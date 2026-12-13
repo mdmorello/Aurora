@@ -4684,6 +4684,7 @@ export const RU_UI: Record<string, string> = {
   "rtl.saved.reopened": "Сохранено: приём открыт заново с новыми значениями.",
   "rtl.test.detail": "Сообщение драйвера: {message}",
   "rtl.test.done": "Всё в порядке: {device}, {rate} млн отсчётов в секунду.",
+  "rtl.test.error": "Проверка не выполнена: {reason}",
   "rtl.test.found": "Донгл найден",
   "rtl.test.level": "Уровень",
   "rtl.test.live": "Измерения работающего приёмника.",

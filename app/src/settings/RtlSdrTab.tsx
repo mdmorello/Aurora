@@ -117,7 +117,19 @@ export function RtlSdrTab() {
       setNote({ kind: 'alert', text: t('rtl.err.save', { reason }) });
     },
   });
-  const test = useMutation({ mutationFn: postSdrTest, onSuccess: setReport, onError: () => setReport(null) });
+  const [testError, setTestError] = useState('');
+  const test = useMutation({
+    mutationFn: postSdrTest,
+    onSuccess: (r) => {
+      setTestError('');
+      setReport(r);
+    },
+    onError: (e) => {
+      setReport(null);
+      const reason = e instanceof ApiError ? (e.detail ?? e.code) : e instanceof Error ? e.message : String(e);
+      setTestError(t('rtl.test.error', { reason }));
+    },
+  });
 
   const current = draft ?? saved ?? null;
   const errors = current ? validateSdr(current) : {};
@@ -316,6 +328,7 @@ export function RtlSdrTab() {
           <Help tip={t('tip.rtl.test')} />
         </Actions>
         {report ? <TestResult report={report} windows={windows} t={t} /> : null}
+        {testError ? <Message kind="alert">{testError}</Message> : null}
       </Group>
 
       <Group title={t('rtl.grp.driver')}>

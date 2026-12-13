@@ -4684,6 +4684,7 @@ export const NL_UI: Record<string, string> = {
   "rtl.saved.reopened": "Opgeslagen: de ontvangst is met de nieuwe waarden opnieuw geopend.",
   "rtl.test.detail": "Melding van de driver: {message}",
   "rtl.test.done": "Alles in orde: {device}, {rate} miljoen samples per seconde.",
+  "rtl.test.error": "Test niet uitgevoerd: {reason}",
   "rtl.test.found": "Dongle gevonden",
   "rtl.test.level": "Niveau",
   "rtl.test.live": "Metingen van de draaiende ontvanger.",
