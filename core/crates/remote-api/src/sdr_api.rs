@@ -213,6 +213,200 @@ impl Default for SdrModeGroups {
     }
 }
 
+/// Le bande a cui si puo' assegnare una chiavetta (le stesse del registro dei QSO).
+pub const SDR_BANDS: [&str; 13] = ["160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m", "2m", "70cm"];
+/// Al massimo quante chiavette insieme: ognuna legge sempre l'USB (vedi il costo nella Guida).
+pub const MULTI_MAX: usize = 4;
+/// Pulizia: frequenza e larghezza del notch a mano (Hz), intensita' (0-100).
+pub const NOTCH_FREQ_HZ: (u32, u32) = (100, 5_000);
+pub const NOTCH_WIDTH_HZ: (u32, u32) = (10, 1_000);
+pub const CLEAN_LEVEL: (f32, f32) = (0.0, 100.0);
+/// Registrazione: limiti di spazio (MB) e di durata (secondi).
+pub const REC_MAX_MB: (u32, u32) = (1, 20_000);
+pub const REC_MAX_SECONDS: (u32, u32) = (1, 3_600);
+/// Ricezione con l'SDR e trasmissione con la radio: spostamento ammesso tra radio e SDR (Hz; per convertitori fino a 1 GHz).
+pub const SPLIT_SHIFT_HZ: i64 = 1_000_000_000;
+/// Memorie: quante, frequenze ammesse (Hz) e modi.
+pub const MEMORIES_MAX: usize = 100;
+pub const MEMORY_FREQ_HZ: (u64, u64) = (100_000, 1_766_000_000);
+pub const MEMORY_MODES: [&str; 7] = ["USB", "LSB", "AM", "FM", "WFM", "CW", "FT8"];
+/// Scansione: sosta su ogni memoria e attesa dopo la fine di un segnale (ms).
+pub const SCAN_DWELL_MS: (u32, u32) = (500, 60_000);
+pub const SCAN_HOLD_MS: (u32, u32) = (0, 30_000);
+/// Server rtl_tcp: lunghezza massima dell'indirizzo.
+pub const TCP_HOST_MAX: usize = 253;
+
+/// La banda di una frequenza, tra [`SDR_BANDS`].
+pub fn sdr_band_of(hz: u64) -> Option<&'static str> {
+    let khz = hz / 1000;
+    let bands: [(u64, u64); 13] = [(1800, 2000), (3500, 4000), (5250, 5450), (7000, 7300), (10100, 10150), (14000, 14350), (18068, 18168), (21000, 21450), (24890, 24990), (28000, 29700), (50000, 54000), (144000, 148000), (430000, 440000)];
+    bands.iter().position(|(a, b)| (*a..=*b).contains(&khz)).map(|i| SDR_BANDS[i])
+}
+
+/// Per quali gruppi di modi vale una pulizia.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SdrGroupsOn {
+    pub digital: bool,
+    pub voice: bool,
+    pub other: bool,
+}
+
+impl Default for SdrGroupsOn {
+    /// Di base fonia e altri modi; i modi digitali (FT8 e simili) no: hanno il loro decodificatore.
+    fn default() -> Self {
+        SdrGroupsOn { digital: false, voice: true, other: true }
+    }
+}
+
+/// Noise blanker o riduzione del rumore: acceso, intensita' (0-100) e gruppi di modi.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SdrCleanPart {
+    pub enabled: bool,
+    pub level: f32,
+    pub groups: SdrGroupsOn,
+}
+
+impl Default for SdrCleanPart {
+    fn default() -> Self {
+        SdrCleanPart { enabled: false, level: 50.0, groups: SdrGroupsOn::default() }
+    }
+}
+
+/// Il notch: a mano (frequenza e larghezza) o automatico (mai sui modi digitali: toglierebbe i loro toni).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SdrNotch {
+    pub enabled: bool,
+    pub auto: bool,
+    pub freq_hz: u32,
+    pub width_hz: u32,
+    /// Intensita' del notch automatico (0-100).
+    pub level: f32,
+    pub groups: SdrGroupsOn,
+}
+
+impl Default for SdrNotch {
+    fn default() -> Self {
+        SdrNotch { enabled: false, auto: false, freq_hz: 1_000, width_hz: 100, level: 50.0, groups: SdrGroupsOn::default() }
+    }
+}
+
+/// La pulizia del segnale, tutta spenta di base.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SdrClean {
+    pub nb: SdrCleanPart,
+    pub nr: SdrCleanPart,
+    pub notch: SdrNotch,
+}
+
+/// Un server rtl_tcp in rete al posto della chiavetta USB.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SdrRtlTcp {
+    pub enabled: bool,
+    pub host: String,
+    pub port: u16,
+    /// Il nome nell'elenco degli ingressi (vuoto = indirizzo:porta).
+    pub name: String,
+}
+
+impl Default for SdrRtlTcp {
+    fn default() -> Self {
+        SdrRtlTcp { enabled: false, host: String::new(), port: 1234, name: String::new() }
+    }
+}
+
+/// Una chiavetta e le sue bande.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SdrAssign {
+    pub serial: String,
+    pub bands: Vec<String>,
+}
+
+/// Piu' chiavette insieme, una per banda o gruppo di bande.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SdrMulti {
+    pub enabled: bool,
+    pub assignments: Vec<SdrAssign>,
+}
+
+/// Il formato dei file IQ registrati.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SdrIqFormat {
+    /// Byte senza segno (come `rtl_sdr`): 2 byte per campione.
+    #[default]
+    Cu8,
+    /// Numeri a virgola mobile: 8 byte per campione.
+    Cf32,
+}
+
+/// La registrazione: cartella (null = quella di Aurora), formato dell'IQ, limiti.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SdrRecording {
+    pub folder: Option<String>,
+    pub iq_format: SdrIqFormat,
+    pub max_mb: u32,
+    pub max_seconds: u32,
+}
+
+impl Default for SdrRecording {
+    fn default() -> Self {
+        SdrRecording { folder: None, iq_format: SdrIqFormat::Cu8, max_mb: 500, max_seconds: 60 }
+    }
+}
+
+/// Ricevo con l'SDR e trasmetto con la radio: l'SDR segue la frequenza della radio (piu' lo spostamento) e tace in trasmissione.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SdrRxSplit {
+    pub enabled: bool,
+    /// Frequenza dell'SDR = frequenza della radio + questo (Hz): per un convertitore o una chiavetta da correggere.
+    pub shift_hz: i64,
+    /// In trasmissione cascata e decodificatore ricevono silenzio (l'SDR sentirebbe la nostra trasmissione).
+    pub mute_tx: bool,
+}
+
+impl Default for SdrRxSplit {
+    fn default() -> Self {
+        SdrRxSplit { enabled: false, shift_hz: 0, mute_tx: true }
+    }
+}
+
+/// Una memoria dell'SDR.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SdrMemory {
+    pub name: String,
+    pub freq_hz: u64,
+    /// Uno di [`MEMORY_MODES`].
+    pub mode: String,
+}
+
+/// La scansione tra le memorie.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SdrScanner {
+    pub dwell_ms: u32,
+    /// Fermarsi su una memoria finche' c'e' segnale sopra la soglia.
+    pub squelch_stop: bool,
+    pub squelch_db: f32,
+    /// Quanto restare dopo la fine del segnale.
+    pub hold_ms: u32,
+}
+
+impl Default for SdrScanner {
+    fn default() -> Self {
+        SdrScanner { dwell_ms: 3_000, squelch_stop: false, squelch_db: -50.0, hold_ms: 2_000 }
+    }
+}
+
 /// Le impostazioni della chiavetta (`sdr.json`). Ogni chiave che manca vale il suo valore di base (`#[serde(default)]`): un file vecchio
 /// o incompleto si legge sempre.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -246,6 +440,14 @@ pub struct SdrSettings {
     pub digital_gain_db: f32,
     /// AGC e banda audio per gruppo di modi.
     pub groups: SdrModeGroups,
+    /// Pulizia del segnale (noise blanker, riduzione del rumore, notch).
+    pub clean: SdrClean,
+    pub rtl_tcp: SdrRtlTcp,
+    pub multi: SdrMulti,
+    pub recording: SdrRecording,
+    pub rx_split: SdrRxSplit,
+    pub memories: Vec<SdrMemory>,
+    pub scanner: SdrScanner,
 }
 
 impl Default for SdrSettings {
@@ -268,6 +470,13 @@ impl Default for SdrSettings {
             serial: None,
             digital_gain_db: 0.0,
             groups: SdrModeGroups::default(),
+            clean: SdrClean::default(),
+            rtl_tcp: SdrRtlTcp::default(),
+            multi: SdrMulti::default(),
+            recording: SdrRecording::default(),
+            rx_split: SdrRxSplit::default(),
+            memories: Vec::new(),
+            scanner: SdrScanner::default(),
         }
     }
 }
@@ -330,6 +539,62 @@ impl SdrSettings {
                 return Err(format!("groups.{name}"));
             }
         }
+        self.validate_more()
+    }
+
+    /// Le voci del secondo giro: pulizia, rtl_tcp, piu' chiavette, registrazione, ricezione con trasmissione dalla radio, memorie, scansione.
+    fn validate_more(&self) -> Result<(), String> {
+        let in_range = |v: f32, (lo, hi): (f32, f32)| v.is_finite() && (lo..=hi).contains(&v);
+        let bad_text = |t: &str, max: usize| t.chars().count() > max || t.chars().any(char::is_control);
+        let c = &self.clean;
+        if !in_range(c.nb.level, CLEAN_LEVEL) {
+            return Err("clean.nb".into());
+        }
+        if !in_range(c.nr.level, CLEAN_LEVEL) {
+            return Err("clean.nr".into());
+        }
+        let n = &c.notch;
+        if !(NOTCH_FREQ_HZ.0..=NOTCH_FREQ_HZ.1).contains(&n.freq_hz) || !(NOTCH_WIDTH_HZ.0..=NOTCH_WIDTH_HZ.1).contains(&n.width_hz) || !in_range(n.level, CLEAN_LEVEL) || (n.auto && n.groups.digital) {
+            return Err("clean.notch".into());
+        }
+        let t = &self.rtl_tcp;
+        let host_ok = |h: &str| !h.is_empty() && h.len() <= TCP_HOST_MAX && h.chars().all(|ch| ch.is_ascii_alphanumeric() || ".-:_[]%".contains(ch));
+        if bad_text(&t.name, NAME_MAX_CHARS) || bad_text(&t.host, TCP_HOST_MAX) || (t.enabled && (!host_ok(t.host.trim()) || t.port == 0)) {
+            return Err("rtl_tcp".into());
+        }
+        let m = &self.multi;
+        if m.assignments.len() > MULTI_MAX || (m.enabled && (m.assignments.is_empty() || t.enabled)) {
+            return Err("multi".into());
+        }
+        let mut serials = std::collections::BTreeSet::new();
+        let mut bands = std::collections::BTreeSet::new();
+        for a in &m.assignments {
+            if a.serial.trim().is_empty() || bad_text(&a.serial, 64) || !serials.insert(a.serial.trim()) || a.bands.is_empty() {
+                return Err("multi".into());
+            }
+            for b in &a.bands {
+                if !SDR_BANDS.contains(&b.as_str()) || !bands.insert(b.as_str()) {
+                    return Err("multi".into());
+                }
+            }
+        }
+        let r = &self.recording;
+        let folder_ok = |f: &str| !f.trim().is_empty() && !bad_text(f, 260) && std::path::Path::new(f.trim()).is_absolute();
+        if !(REC_MAX_MB.0..=REC_MAX_MB.1).contains(&r.max_mb) || !(REC_MAX_SECONDS.0..=REC_MAX_SECONDS.1).contains(&r.max_seconds) || r.folder.as_deref().is_some_and(|f| !folder_ok(f)) {
+            return Err("recording".into());
+        }
+        if self.rx_split.shift_hz.abs() > SPLIT_SHIFT_HZ {
+            return Err("rx_split".into());
+        }
+        if self.memories.len() > MEMORIES_MAX
+            || self.memories.iter().any(|mem| bad_text(&mem.name, NAME_MAX_CHARS) || !(MEMORY_FREQ_HZ.0..=MEMORY_FREQ_HZ.1).contains(&mem.freq_hz) || !MEMORY_MODES.contains(&mem.mode.as_str()))
+        {
+            return Err("memories".into());
+        }
+        let sc = &self.scanner;
+        if !(SCAN_DWELL_MS.0..=SCAN_DWELL_MS.1).contains(&sc.dwell_ms) || !(SCAN_HOLD_MS.0..=SCAN_HOLD_MS.1).contains(&sc.hold_ms) || !in_range(sc.squelch_db, SQUELCH_DB) {
+            return Err("scanner".into());
+        }
         Ok(())
     }
 
@@ -338,6 +603,18 @@ impl SdrSettings {
         self.serial = self.serial.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
         self.names = std::mem::take(&mut self.names).into_iter().map(|(k, v)| (k.trim().to_string(), v.trim().to_string())).filter(|(k, v)| !k.is_empty() && !v.is_empty()).collect();
         self.monitor.device = self.monitor.device.take().map(|d| d.trim().to_string()).filter(|d| !d.is_empty());
+        self.rtl_tcp.host = self.rtl_tcp.host.trim().to_string();
+        self.rtl_tcp.name = self.rtl_tcp.name.trim().to_string();
+        for a in &mut self.multi.assignments {
+            a.serial = a.serial.trim().to_string();
+            a.bands.sort_by_key(|b| SDR_BANDS.iter().position(|x| x == b).unwrap_or(usize::MAX));
+            a.bands.dedup();
+        }
+        self.recording.folder = self.recording.folder.take().map(|f| f.trim().to_string()).filter(|f| !f.is_empty());
+        for mem in &mut self.memories {
+            mem.name = mem.name.trim().to_string();
+            mem.mode = mem.mode.trim().to_ascii_uppercase();
+        }
         self
     }
 
@@ -400,6 +677,79 @@ pub struct SdrErrorEntry {
     pub message: String,
 }
 
+/// Chi decide la frequenza dell'SDR adesso.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SdrTuning {
+    /// Segue la frequenza e il modo della stazione (di base).
+    #[default]
+    Station,
+    /// Una memoria scelta nella pagina.
+    Memory,
+    /// La scansione tra le memorie.
+    Scan,
+    /// Il riascolto di una registrazione.
+    Playback,
+    /// La taratura dei ppm in corso.
+    Calibration,
+}
+
+/// Una delle chiavette accese insieme (piu' chiavette).
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct SdrReceiver {
+    pub serial: String,
+    pub label: Option<String>,
+    pub bands: Vec<String>,
+    pub state: SdrState,
+    /// Questa chiavetta e' quella della banda in uso (la sola che demodula).
+    pub current: bool,
+    pub level_dbfs: Option<f32>,
+    pub cpu_pct: Option<f32>,
+    pub message: Option<String>,
+}
+
+/// La registrazione in corso.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct SdrRecStatus {
+    /// `iq` o `audio`.
+    pub kind: String,
+    pub file: String,
+    pub bytes: u64,
+    pub seconds: f32,
+    /// Blocchi persi perche' il disco non stava dietro.
+    pub dropped: u64,
+}
+
+/// Una registrazione nella cartella (solo i file creati da Aurora).
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct SdrRecordingFile {
+    pub name: String,
+    /// `iq` o `audio`.
+    pub kind: String,
+    pub format: String,
+    pub bytes: u64,
+    pub seconds: f32,
+    pub sample_rate: u32,
+    pub center_hz: u64,
+    pub dial_hz: u64,
+    pub mode: String,
+    pub created_ms: u64,
+}
+
+/// L'esito della taratura dei ppm.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct SdrCalibration {
+    pub reference_hz: u64,
+    pub measured_hz: f64,
+    /// Errore che resta con la correzione di adesso (ppm).
+    pub error_ppm: f64,
+    pub snr_db: f32,
+    pub found: bool,
+    pub current_ppm: i32,
+    /// La correzione proposta (da applicare con le impostazioni).
+    pub suggested_ppm: i32,
+}
+
 /// Lo stato del ricevitore SDR.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct SdrStatus {
@@ -440,6 +790,29 @@ pub struct SdrStatus {
     pub monitor_error: Option<String>,
     /// La frequenza di campionamento in uso.
     pub sample_rate: u32,
+    /// Piu' chiavette: lo stato di ognuna (vuoto con una chiavetta sola).
+    pub receivers: Vec<SdrReceiver>,
+    /// Chi decide la frequenza adesso (la stazione, una memoria, la scansione, il riascolto, la taratura).
+    pub tuning: SdrTuning,
+    /// La memoria in uso (indice), se `tuning` e' `memory` o `scan`.
+    pub memory: Option<usize>,
+    /// La scansione e' ferma su un segnale.
+    pub scan_on_signal: bool,
+    pub recording: Option<SdrRecStatus>,
+    /// Perche' l'ultima registrazione si e' fermata da sola (errore di scrittura), se e' successo.
+    pub recording_error: Option<String>,
+    /// La registrazione in riascolto.
+    pub playback: Option<String>,
+    /// Potenza del canale demodulato (dBFS).
+    pub channel_dbfs: Option<f32>,
+    /// Campioni al secondo arrivati davvero (misura ogni 5 s): con rtl_tcp dice se la rete regge.
+    pub rate_in: Option<u32>,
+    /// «Ricevo con l'SDR, trasmetto con la radio» acceso.
+    pub rx_split: bool,
+    /// In trasmissione: l'audio dell'SDR e' sostituito dal silenzio.
+    pub tx_muted: bool,
+    /// La sorgente e' un server rtl_tcp.
+    pub network: bool,
 }
 
 /// L'esito di un passo della prova.
@@ -504,6 +877,30 @@ pub trait SdrControl: Send + Sync {
     /// La sezione SDR dei rapporti e del pacchetto di assistenza: stato, versione del pilota, chiavetta, errori recenti, impostazioni,
     /// senza i nomi dati alle chiavette.
     fn diagnostics(&self) -> Value;
+    /// Avvia (`run`) o ferma la registrazione: `iq` (campioni grezzi) o `audio` (WAV). L'errore e' un codice (vedi `docs/api.md`).
+    fn record(&self, _kind: &str, _run: bool) -> Result<SdrStatus, String> {
+        Err("unavailable".into())
+    }
+    /// Le registrazioni fatte da Aurora nella cartella scelta.
+    fn recordings(&self) -> Result<Vec<SdrRecordingFile>, String> {
+        Err("unavailable".into())
+    }
+    /// Cancella una registrazione fatta da Aurora (file e descrizione).
+    fn delete_recording(&self, _name: &str) -> Result<(), String> {
+        Err("unavailable".into())
+    }
+    /// Riascolta una registrazione IQ come sorgente (`None` = torna alla chiavetta).
+    fn playback(&self, _name: Option<String>) -> Result<SdrStatus, String> {
+        Err("unavailable".into())
+    }
+    /// Misura l'errore dei ppm su una portante nota (bloccante per qualche secondo).
+    fn calibrate(&self, _reference_hz: u64, _seconds: f32) -> Result<SdrCalibration, String> {
+        Err("unavailable".into())
+    }
+    /// Memorie e scansione: `start`, `stop`, `tune` (con `index`), `follow` (torna alla stazione).
+    fn scanner(&self, _action: &str, _index: Option<usize>) -> Result<SdrStatus, String> {
+        Err("unavailable".into())
+    }
 }
 
 /// Il motivo di un `400`: la voce sbagliata.
@@ -591,6 +988,104 @@ pub(crate) async fn sdr_report(State(state): State<AppState>, _: Authed, Peer(pe
     crate::routes::reports_blocking(move || reports.bundle_send_for("sdr")).await
 }
 
+/// Un'azione rifiutata dal ricevitore: 409 con il codice nel messaggio (`codice` o `codice: dettaglio`; l'interfaccia traduce il codice).
+fn refused(code: String) -> ApiError {
+    let status = if code == "unavailable" { StatusCode::NOT_FOUND } else { StatusCode::CONFLICT };
+    ApiError::new(status, "sdr_refused").with_message(code)
+}
+
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, ApiError> {
+    tokio::task::spawn_blocking(f).await.map_err(|_| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "sdr_failed"))?.map_err(refused)
+}
+
+/// Il corpo di `POST /sdr/record`.
+#[derive(Debug, Deserialize)]
+pub(crate) struct SdrRecordBody {
+    kind: String,
+    run: bool,
+}
+
+/// Avvia o ferma la registrazione (solo da questo PC).
+#[utoipa::path(post, path = "/api/v1/sdr/record", responses((status = 200, description = "`{kind: iq | audio, run}` -> lo stato"), (status = 403, description = "local_only"), (status = 409, description = "`sdr_refused`, message = no_receiver | busy | transmitting | io (detail)")))]
+pub(crate) async fn sdr_record(State(state): State<AppState>, _: Authed, Peer(peer): Peer, headers: HeaderMap, Json(body): Json<SdrRecordBody>) -> Result<Json<Value>, ApiError> {
+    let sdr = sdr_of(&state)?;
+    crate::routes::settings_only_from_this_pc(peer, &headers)?;
+    let st = blocking(move || sdr.record(&body.kind, body.run)).await?;
+    Ok(Json(json!(st)))
+}
+
+/// Le registrazioni fatte da Aurora nella cartella scelta.
+#[utoipa::path(get, path = "/api/v1/sdr/recordings", responses((status = 200, description = "`{files: [{name, kind, format, bytes, seconds, sample_rate, center_hz, dial_hz, mode, created_ms}]}`"), (status = 403, description = "local_only")))]
+pub(crate) async fn sdr_recordings(State(state): State<AppState>, _: Authed, Peer(peer): Peer, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
+    let sdr = sdr_of(&state)?;
+    crate::routes::settings_only_from_this_pc(peer, &headers)?;
+    let files = blocking(move || sdr.recordings()).await?;
+    Ok(Json(json!({ "files": files })))
+}
+
+/// Cancella una registrazione fatta da Aurora (solo da questo PC).
+#[utoipa::path(delete, path = "/api/v1/sdr/recordings/{name}", responses((status = 200, description = "`{deleted: name}`"), (status = 403, description = "local_only"), (status = 409, description = "`sdr_refused`, message = not_found | bad_name | in_use | io")))]
+pub(crate) async fn sdr_recording_delete(State(state): State<AppState>, _: Authed, Peer(peer): Peer, headers: HeaderMap, axum::extract::Path(name): axum::extract::Path<String>) -> Result<Json<Value>, ApiError> {
+    let sdr = sdr_of(&state)?;
+    crate::routes::settings_only_from_this_pc(peer, &headers)?;
+    let n = name.clone();
+    blocking(move || sdr.delete_recording(&n)).await?;
+    Ok(Json(json!({ "deleted": name })))
+}
+
+/// Il corpo di `POST /sdr/playback`.
+#[derive(Debug, Deserialize)]
+pub(crate) struct SdrPlaybackBody {
+    name: Option<String>,
+}
+
+/// Riascolta una registrazione IQ come sorgente, o torna alla chiavetta (`name: null`).
+#[utoipa::path(post, path = "/api/v1/sdr/playback", responses((status = 200, description = "lo stato"), (status = 403, description = "local_only"), (status = 409, description = "`sdr_refused`, message = no_input | not_found | bad_file | busy")))]
+pub(crate) async fn sdr_playback(State(state): State<AppState>, _: Authed, Peer(peer): Peer, headers: HeaderMap, Json(body): Json<SdrPlaybackBody>) -> Result<Json<Value>, ApiError> {
+    let sdr = sdr_of(&state)?;
+    crate::routes::settings_only_from_this_pc(peer, &headers)?;
+    let st = blocking(move || sdr.playback(body.name)).await?;
+    Ok(Json(json!(st)))
+}
+
+/// Il corpo di `POST /sdr/calibrate`.
+#[derive(Debug, Deserialize)]
+pub(crate) struct SdrCalibrateBody {
+    reference_hz: u64,
+    #[serde(default)]
+    seconds: Option<f32>,
+}
+
+/// Taratura dei ppm: misura una portante nota per qualche secondo e propone la correzione (non la applica).
+#[utoipa::path(post, path = "/api/v1/sdr/calibrate", responses((status = 200, description = "`{reference_hz, measured_hz, error_ppm, snr_db, found, current_ppm, suggested_ppm}`"), (status = 403, description = "local_only"), (status = 409, description = "`sdr_refused`, message = no_receiver | transmitting | busy | out_of_range | playback")))]
+pub(crate) async fn sdr_calibrate(State(state): State<AppState>, _: Authed, Peer(peer): Peer, headers: HeaderMap, Json(body): Json<SdrCalibrateBody>) -> Result<Json<Value>, ApiError> {
+    let sdr = sdr_of(&state)?;
+    crate::routes::settings_only_from_this_pc(peer, &headers)?;
+    if !(MEMORY_FREQ_HZ.0..=MEMORY_FREQ_HZ.1).contains(&body.reference_hz) {
+        return Err(refused("out_of_range".into()));
+    }
+    let secs = body.seconds.filter(|s| s.is_finite()).unwrap_or(3.0).clamp(1.0, 10.0);
+    let r = blocking(move || sdr.calibrate(body.reference_hz, secs)).await?;
+    Ok(Json(json!(r)))
+}
+
+/// Il corpo di `POST /sdr/scanner`.
+#[derive(Debug, Deserialize)]
+pub(crate) struct SdrScannerBody {
+    action: String,
+    #[serde(default)]
+    index: Option<usize>,
+}
+
+/// Memorie e scansione: `start`, `stop`, `tune` (con `index`), `follow` (torna a seguire la stazione). Solo da questo PC.
+#[utoipa::path(post, path = "/api/v1/sdr/scanner", responses((status = 200, description = "lo stato"), (status = 403, description = "local_only"), (status = 409, description = "`sdr_refused`, message = no_receiver | no_memories | transmitting | rx_split | playback | bad_action")))]
+pub(crate) async fn sdr_scanner(State(state): State<AppState>, _: Authed, Peer(peer): Peer, headers: HeaderMap, Json(body): Json<SdrScannerBody>) -> Result<Json<Value>, ApiError> {
+    let sdr = sdr_of(&state)?;
+    crate::routes::settings_only_from_this_pc(peer, &headers)?;
+    let st = blocking(move || sdr.scanner(&body.action, body.index)).await?;
+    Ok(Json(json!(st)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -639,6 +1134,50 @@ mod tests {
         assert_eq!(named.name_of(Some("0001")), Some("Tetto"));
         assert_eq!(SdrSettings { serial: Some("  ".into()), ..ok.clone() }.normalized().serial, None);
         assert_eq!(SdrSettings { serial: Some(" 0001 ".into()), ..ok }.normalized().serial.as_deref(), Some("0001"));
+    }
+
+    #[test]
+    fn the_second_round_values_are_checked_too() {
+        let with = |f: &dyn Fn(&mut SdrSettings)| {
+            let mut s = SdrSettings::default();
+            f(&mut s);
+            s.normalized().validate()
+        };
+        assert_eq!(with(&|s| s.clean.nb.level = 101.0), Err("clean.nb".into()));
+        assert_eq!(with(&|s| s.clean.nr.level = f32::NAN), Err("clean.nr".into()));
+        assert_eq!(with(&|s| s.clean.notch.freq_hz = 50), Err("clean.notch".into()));
+        // il notch automatico non sui modi digitali
+        assert_eq!(with(&|s| { s.clean.notch.auto = true; s.clean.notch.groups.digital = true }), Err("clean.notch".into()));
+        assert_eq!(with(&|s| { s.clean.notch.auto = true; s.clean.notch.enabled = true }), Ok(()));
+        assert_eq!(with(&|s| s.rtl_tcp.enabled = true), Err("rtl_tcp".into()), "acceso senza indirizzo");
+        assert_eq!(with(&|s| { s.rtl_tcp.enabled = true; s.rtl_tcp.host = " 192.168.1.20 ".into() }), Ok(()));
+        assert_eq!(with(&|s| { s.rtl_tcp.enabled = true; s.rtl_tcp.host = "pc casa".into() }), Err("rtl_tcp".into()));
+        assert_eq!(with(&|s| { s.rtl_tcp.enabled = true; s.rtl_tcp.host = "radio.local".into(); s.rtl_tcp.port = 0 }), Err("rtl_tcp".into()));
+        let two = |s: &mut SdrSettings| {
+            s.multi.enabled = true;
+            s.multi.assignments = vec![SdrAssign { serial: "A1".into(), bands: vec!["20m".into(), "40m".into()] }, SdrAssign { serial: "B2".into(), bands: vec!["2m".into()] }];
+        };
+        assert_eq!(with(&two), Ok(()));
+        assert_eq!(with(&|s| { two(s); s.multi.assignments[1].bands.push("20m".into()) }), Err("multi".into()), "una banda su due chiavette");
+        assert_eq!(with(&|s| { two(s); s.multi.assignments[1].serial = "A1".into() }), Err("multi".into()), "stesso numero di serie");
+        assert_eq!(with(&|s| { two(s); s.multi.assignments[0].bands = vec!["11m".into()] }), Err("multi".into()));
+        assert_eq!(with(&|s| { two(s); s.rtl_tcp.enabled = true; s.rtl_tcp.host = "x".into() }), Err("multi".into()), "non con rtl_tcp");
+        assert_eq!(with(&|s| s.multi.enabled = true), Err("multi".into()), "acceso senza chiavette");
+        assert_eq!(with(&|s| s.recording.max_mb = 0), Err("recording".into()));
+        assert_eq!(with(&|s| s.recording.folder = Some("registrazioni".into())), Err("recording".into()), "cartella non assoluta");
+        assert_eq!(with(&|s| s.recording.max_seconds = 3_601), Err("recording".into()));
+        assert_eq!(with(&|s| s.rx_split.shift_hz = 125_000_000), Ok(()));
+        assert_eq!(with(&|s| s.rx_split.shift_hz = -1_000_000_001), Err("rx_split".into()));
+        assert_eq!(with(&|s| s.memories = vec![SdrMemory { name: "Ponte".into(), freq_hz: 145_600_000, mode: "fm".into() }]), Ok(()));
+        assert_eq!(with(&|s| s.memories = vec![SdrMemory { name: "x".into(), freq_hz: 145_600_000, mode: "DSTAR".into() }]), Err("memories".into()));
+        assert_eq!(with(&|s| s.memories = vec![SdrMemory { name: "x".into(), freq_hz: 2_000_000_000, mode: "FM".into() }]), Err("memories".into()));
+        assert_eq!(with(&|s| s.scanner.dwell_ms = 100), Err("scanner".into()));
+        assert_eq!(sdr_band_of(14_074_000), Some("20m"));
+        assert_eq!(sdr_band_of(145_500_000), Some("2m"));
+        assert_eq!(sdr_band_of(100_000_000), None);
+        // tutto spento di fabbrica
+        let d = SdrSettings::default();
+        assert!(!d.clean.nb.enabled && !d.clean.nr.enabled && !d.clean.notch.enabled && !d.rtl_tcp.enabled && !d.multi.enabled && !d.rx_split.enabled && d.memories.is_empty());
     }
 
     #[test]

@@ -190,3 +190,57 @@ async fn the_test_runs_from_this_pc() {
     assert_eq!((doc["found"].as_str(), doc["samples"].as_str(), doc["level_hint"].as_str()), (Some("ok"), Some("ok"), Some("good")));
     assert_eq!(*fake.tests.lock().unwrap(), 1);
 }
+
+#[tokio::test]
+async fn the_second_round_routes_refuse_politely_and_only_from_this_pc() {
+    let (s, _) = with_sdr();
+    let cookie = cookie_for(&s);
+    // il gestore finto non sa registrare ne' misurare: risposta «non disponibile», mai un errore del server
+    for r in [
+        req(Method::POST, "/api/v1/sdr/record").via_loopback().cookie(&cookie).json(r#"{"kind": "iq", "run": true}"#),
+        req(Method::GET, "/api/v1/sdr/recordings").via_loopback().cookie(&cookie),
+        req(Method::DELETE, "/api/v1/sdr/recordings/aurora-sdr-iq-1.cu8").via_loopback().cookie(&cookie),
+        req(Method::POST, "/api/v1/sdr/playback").via_loopback().cookie(&cookie).json(r#"{"name": null}"#),
+        req(Method::POST, "/api/v1/sdr/calibrate").via_loopback().cookie(&cookie).json(r#"{"reference_hz": 10000000}"#),
+        req(Method::POST, "/api/v1/sdr/scanner").via_loopback().cookie(&cookie).json(r#"{"action": "start"}"#),
+    ] {
+        let resp = call(&router(&s), r).await;
+        status_is(&resp, StatusCode::NOT_FOUND);
+        assert_eq!(body_json(resp).await["message"], "unavailable");
+    }
+    // frequenza di taratura fuori dai limiti
+    let resp = call(&router(&s), req(Method::POST, "/api/v1/sdr/calibrate").via_loopback().cookie(&cookie).json(r#"{"reference_hz": 5}"#)).await;
+    assert!(resp.status().is_client_error());
+    // dal telefono no
+    for mut r in [
+        req(Method::POST, "/api/v1/sdr/record").via_loopback().cookie(&cookie).json(r#"{"kind": "audio", "run": true}"#),
+        req(Method::DELETE, "/api/v1/sdr/recordings/aurora-sdr-iq-1.cu8").via_loopback().cookie(&cookie),
+        req(Method::POST, "/api/v1/sdr/scanner").via_loopback().cookie(&cookie).json(r#"{"action": "stop"}"#),
+    ] {
+        r.peer = axum::extract::ConnectInfo("8.8.8.8:50000".parse().unwrap());
+        status_is(&call(&router(&s), r).await, StatusCode::FORBIDDEN);
+    }
+}
+
+#[tokio::test]
+async fn the_second_round_values_are_off_by_default_and_checked() {
+    let (s, _) = with_sdr();
+    let cookie = cookie_for(&s);
+    let doc = body_json(call(&router(&s), req(Method::GET, "/api/v1/sdr/settings").cookie(&cookie)).await).await;
+    let d = &doc["defaults"];
+    for path in [["clean", "nb"], ["clean", "nr"], ["clean", "notch"], ["rtl_tcp", ""], ["multi", ""], ["rx_split", ""]] {
+        let v = if path[1].is_empty() { &d[path[0]] } else { &d[path[0]][path[1]] };
+        assert_eq!(v["enabled"], false, "{path:?}");
+    }
+    assert_eq!(d["memories"], serde_json::json!([]));
+    for (body, field) in [
+        (r#"{"rtl_tcp": {"enabled": true, "host": ""}}"#, "rtl_tcp"),
+        (r#"{"multi": {"enabled": true, "assignments": []}}"#, "multi"),
+        (r#"{"clean": {"notch": {"auto": true, "groups": {"digital": true}}}}"#, "clean.notch"),
+        (r#"{"recording": {"folder": "relativa"}}"#, "recording"),
+    ] {
+        let resp = call(&router(&s), put(&cookie, body)).await;
+        status_is(&resp, StatusCode::BAD_REQUEST);
+        assert_eq!(body_json(resp).await["message"], field, "{body}");
+    }
+}
