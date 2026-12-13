@@ -914,6 +914,104 @@ sdr.radiosText,"TCI: SunSDR2 (Pro, DX, QS) and ColibriNANO with ExpertSDR2/3, AN
 sdr.guideTci,Guide: SDR with TCI,Handleiding: SDR met TCI
 sdr.guideQmap,Guide: QMAP,Handleiding: QMAP
 sdr.opened,Opened in the main window.,Geopend in het hoofdvenster.
+sw.pg.rtlsdr,RTL-SDR dongle,RTL-SDR-dongle
+rtl.grp.status,Status,Status
+rtl.grp.dongle,Dongle,Dongle
+rtl.grp.gain,Gain and correction,Versterking en correctie
+rtl.grp.modes,Modes: AGC and audio band,Modi: AGC en audioband
+rtl.grp.test,Dongle test,Dongle testen
+rtl.grp.driver,Driver,Driver
+rtl.unavailable,The RTL-SDR dongle works only with Aurora’s own engine: this engine does not handle it.,De RTL-SDR-dongle werkt alleen met de eigen engine van Aurora: deze engine ondersteunt hem niet.
+rtl.notInput,The receiver starts when you choose the “RTL-SDR (…)” input in Settings › Audio. Meanwhile you can already set everything here.,De ontvanger start als je bij Instellingen › Audio de ingang “RTL-SDR (…)” kiest. Intussen kun je hier al alles instellen.
+rtl.openAudio,Open Audio,Audio openen
+rtl.limits,"The dongle only receives: you still need the radio to transmit. It covers about 0.5 MHz to 1.7 GHz; below 28.8 MHz the V4 uses its HF upconverter, the V3 direct sampling.","De dongle ontvangt alleen: om te zenden heb je nog steeds de radio nodig. Hij dekt ongeveer 0,5 MHz tot 1,7 GHz; onder 28,8 MHz gebruikt de V4 zijn HF-upconverter en de V3 directe sampling."
+rtl.tuned,Tuning,Afstemming
+rtl.tuned.value,{freq} MHz in {mode},{freq} MHz in {mode}
+tip.rtl.tuned,"The frequency and mode the dongle is receiving: they follow the frequency and mode chosen in Aurora, as the radio would.","De frequentie en de modus die de dongle ontvangt: ze volgen de frequentie en modus die in Aurora zijn gekozen, zoals de radio dat zou doen."
+rtl.branch,How it receives,Hoe hij ontvangt
+rtl.branch.direct_sampling.help,"Direct sampling: below 28.8 MHz the V3 skips the tuner and reads the antenna directly. It works, but it is less sensitive, the tuner gain has no effect and strong out-of-band signals can show up as false signals: a 30 MHz low-pass filter helps.","Directe sampling: onder 28,8 MHz slaat de V3 de tuner over en leest de antenne rechtstreeks. Het werkt, maar is minder gevoelig, de versterking van de tuner telt niet mee en sterke signalen buiten de band kunnen als valse signalen verschijnen: een laagdoorlaatfilter op 30 MHz helpt."
+rtl.branch.hf_converter.help,"HF upconverter: below 28.8 MHz the V4 moves the short waves higher by itself, where the tuner works well. Nothing to do.","HF-upconverter: onder 28,8 MHz verplaatst de V4 de korte golf zelf naar hogere frequenties, waar de tuner goed werkt. Je hoeft niets te doen."
+rtl.branch.tuner.help,"Tuner: above 28.8 MHz (VHF and UHF) the dongle uses its normal tuner, the best way.","Tuner: boven 28,8 MHz (VHF en UHF) gebruikt de dongle zijn normale tuner, de beste manier."
+rtl.level,Input level,Ingangsniveau
+tip.rtl.level,"How much signal reaches the dongle’s converter (0 dBFS = full). Set the gain so the bar stays in the middle zone, about -40 to -8 dBFS, with no samples at the limit. Too much gain saturates and creates false signals; too little loses the weak ones.","Hoeveel signaal bij de omzetter van de dongle aankomt (0 dBFS = vol). Stel de versterking zo in dat de balk in het middengebied blijft, ongeveer tussen -40 en -8 dBFS, zonder samples aan de limiet. Te veel versterking oversturen en maakt valse signalen; te weinig verliest de zwakke."
+rtl.level.value,{db} dBFS,{db} dBFS
+rtl.level.clipped,{pct} % of samples at the limit,{pct} % van de samples aan de limiet
+rtl.level.none,No reading: the receiver is off.,Geen meting: de ontvanger staat uit.
+rtl.level.low,Weak: raise the gain,Zwak: verhoog de versterking
+rtl.level.good,Good,Goed
+rtl.level.high,Too strong: lower the gain,Te sterk: verlaag de versterking
+rtl.dongle,Dongle to use,Te gebruiken dongle
+tip.rtl.dongle,"With a single dongle leave “The first one found”. With several, choose the right one: Aurora recognises it by its serial number. Changing it reopens reception.",Laat bij één dongle “De eerste gevonden” staan. Kies bij meerdere de juiste: Aurora herkent hem aan het serienummer. Wisselen opent de ontvangst opnieuw.
+rtl.dongle.first,The first one found,De eerste gevonden
+rtl.dongle.serial,s/n {serial},s/n {serial}
+rtl.dongle.noSerial,no serial number,zonder serienummer
+rtl.dongle.none,No dongle connected right now.,Er is nu geen dongle aangesloten.
+rtl.dongle.missing,The chosen dongle (s/n {serial}) is not connected right now: Aurora waits and opens it as soon as you plug it in.,De gekozen dongle (s/n {serial}) is nu niet aangesloten: Aurora wacht en opent hem zodra je hem aansluit.
+rtl.dongle.sameSerial,"Several dongles share the same serial number ({serial}): Aurora cannot tell them apart. Change it on one with rtl_eeprom (for example “rtl_eeprom -d 1 -s 00000002”), then unplug it and plug it back in.","Meerdere dongles hebben hetzelfde serienummer ({serial}): Aurora kan ze niet uit elkaar houden. Verander het bij één met rtl_eeprom (bijvoorbeeld “rtl_eeprom -d 1 -s 00000002”), haal hem dan los en sluit hem opnieuw aan."
+rtl.gain.auto,Automatic gain,Automatische versterking
+tip.rtl.gain.auto,"On: the tuner chooses by itself. Off: you choose it with the slider; usually better, because automatic tends to saturate with a good antenna. Applies at once.","Aan: de tuner kiest zelf. Uit: jij kiest met de schuif; meestal beter, omdat de automaat met een goede antenne neigt tot oversturen. Geldt direct."
+rtl.gain,Gain,Versterking
+tip.rtl.gain,"The tuner gain, from 0 to 49.6 dB. Start at about 30 dB and watch the level above: raise it if weak, lower it if samples at the limit or false signals appear. Applies at once, without stopping reception. In direct sampling (V3 below 28.8 MHz) it has no effect.","De versterking van de tuner, van 0 tot 49,6 dB. Begin bij ongeveer 30 dB en kijk naar het niveau bovenaan: verhoog haar als het zwak is, verlaag haar als er samples aan de limiet of valse signalen verschijnen. Geldt direct, zonder de ontvangst te stoppen. Bij directe sampling (V3 onder 28,8 MHz) telt ze niet mee."
+rtl.gain.value,{db} dB,{db} dB
+rtl.ppm,Frequency correction (ppm),Frequentiecorrectie (ppm)
+tip.rtl.ppm,"Corrects the error of the dongle’s crystal, in parts per million (-200 to 200). V3 and V4 have a precise crystal (TCXO): leave 0. With cheap dongles tune a signal of known frequency (an FT8 station, a beacon) and change the value until the signal sits where it should. Applies at once.","Corrigeert de fout van het kwarts van de dongle, in delen per miljoen (-200 tot 200). V3 en V4 hebben een nauwkeurig kwarts (TCXO): laat 0 staan. Stem bij goedkope dongles af op een signaal met bekende frequentie (een FT8-station, een baken) en verander de waarde tot het signaal staat waar het hoort. Geldt direct."
+rtl.bias,Bias-T (power on the antenna),Bias-T (voeding op de antenne)
+tip.rtl.bias,"Puts 4.5 V on the antenna connector, to power a preamplifier or converter that needs it. Off by default. Applies at once.","Zet 4,5 V op de antenneaansluiting, om een voorversterker of converter te voeden die dat nodig heeft. Standaard uit. Geldt direct."
+rtl.bias.warn,"Warning: with the bias-T on do not connect antennas that are a DC short (loops, folded dipoles, antennas with a balun or transformer) or devices that do not want voltage: the dongle or the device can be damaged. Turn it on only if you know it is needed.","Let op: sluit met ingeschakelde Bias-T geen antennes aan die voor gelijkstroom een kortsluiting zijn (loops, gevouwen dipolen, antennes met balun of transformator) en geen apparaten die geen spanning willen: de dongle of het apparaat kan beschadigd raken. Zet hem alleen aan als je weet dat het nodig is."
+rtl.offset,Offset from centre (kHz),Verschuiving t.o.v. het midden (kHz)
+tip.rtl.offset,"The dongle tunes a little above the chosen frequency, so the signal does not fall on the spike that is always at the centre. Default 50 kHz, fine almost always; -1000 to 1000 kHz. Changing it reopens reception.","De dongle stemt iets boven de gekozen frequentie af, zodat het signaal niet op de piek valt die altijd in het midden zit. Standaard 50 kHz, bijna altijd goed; -1000 tot 1000 kHz. Wijzigen opent de ontvangst opnieuw."
+rtl.fixedGain,Fixed audio gain (AGC off),Vaste audioversterking (AGC uit)
+tip.rtl.fixedGain,"The audio gain in the groups with AGC off (by default the digital modes), -20 to 40 dB. Set it so Aurora’s input level, at the bottom of the main page, sits in the middle as with a radio. Applies at once.","De audioversterking in de groepen met AGC uit (standaard de digitale modi), -20 tot 40 dB. Stel haar zo in dat het ingangsniveau van Aurora, onderaan op de hoofdpagina, in het midden zit zoals bij een radio. Geldt direct."
+rtl.group.digital,"Digital modes (FT8, FT4, WSPR, JT, Q65, MSK144, FST4)","Digitale modi (FT8, FT4, WSPR, JT, Q65, MSK144, FST4)"
+rtl.group.voice,"Voice (USB, LSB, SSB, AM, FM)","Spraak (USB, LSB, SSB, AM, FM)"
+rtl.group.other,"Other modes (CW, PSK, RTTY, SSTV, fax…)","Andere modi (CW, PSK, RTTY, SSTV, fax…)"
+rtl.agc,AGC,AGC
+tip.rtl.agc,"AGC keeps the volume steady. For FT8, FT4 and WSPR it must be off: the decoder wants a steady level for the whole period. Slow suits voice, fast suits CW and signals that come and go. Applies at once.","De AGC houdt het volume constant. Voor FT8, FT4 en WSPR moet hij uit: de decoder wil een vast niveau gedurende de hele periode. Langzaam past bij spraak, snel bij CW en signalen die komen en gaan. Geldt direct."
+rtl.agc.off,Off (fixed gain),Uit (vaste versterking)
+rtl.agc.slow,Slow,Langzaam
+rtl.agc.fast,Fast,Snel
+rtl.band,Audio band (Hz),Audioband (Hz)
+tip.rtl.band,"The audio band passed to the decoder and speaker: start 0 to 3000 Hz, end up to 6000 Hz, at least 200 Hz wide. Default 50-4000 Hz for digital modes (the whole waterfall) and 200-2900 Hz for voice. Applies at once.","De audioband die naar decoder en luidspreker gaat: begin van 0 tot 3000 Hz, einde tot 6000 Hz, minstens 200 Hz breed. Standaard 50-4000 Hz voor de digitale modi (het hele waterval) en 200-2900 Hz voor spraak. Geldt direct."
+rtl.band.from,from,van
+rtl.band.to,to,tot
+rtl.reset,Restore defaults,Standaardwaarden herstellen
+tip.rtl.reset,"Puts AGC, audio band and fixed gain of the three groups back to factory values. Gain, ppm, bias-T and dongle do not change.","Zet AGC, audioband en vaste versterking van de drie groepen terug op de fabriekswaarden. Versterking, ppm, Bias-T en dongle veranderen niet."
+rtl.err.range,Out of range: {min} to {max}.,Buiten de grenzen: {min} tot {max}.
+rtl.err.band,"Invalid band: start 0 to 3000 Hz, end up to 6000 Hz, at least 200 Hz wide.","Ongeldige band: begin van 0 tot 3000 Hz, einde tot 6000 Hz, minstens 200 Hz breed."
+rtl.err.fix,Fix the marked values: nothing is saved while they are wrong.,"Corrigeer de gemarkeerde waarden: zolang ze fout zijn, wordt er niets opgeslagen."
+rtl.err.save,Not saved: {reason},Niet opgeslagen: {reason}
+rtl.saved,Saved and applied.,Opgeslagen en toegepast.
+rtl.saved.reopened,Saved: reception reopened with the new values.,Opgeslagen: de ontvangst is met de nieuwe waarden opnieuw geopend.
+rtl.saved.off,Saved: it applies when the receiver is on.,Opgeslagen: geldt als de ontvanger aan staat.
+rtl.test.run,Test the dongle,Dongle testen
+rtl.test.running,Testing…,Bezig met testen…
+tip.rtl.test,"Checks in about a second that the dongle is there, opens, sends samples and at what level. With the receiver on it uses that; otherwise it opens the dongle for a moment and closes it.","Controleert in ongeveer een seconde of de dongle er is, opent, samples stuurt en met welk niveau. Staat de ontvanger aan, dan gebruikt hij die; anders opent hij de dongle even en sluit hem weer."
+rtl.test.found,Dongle found,Dongle gevonden
+rtl.test.opened,It opens,Hij opent
+rtl.test.samples,Samples arrive,Samples komen binnen
+rtl.test.level,Level,Niveau
+rtl.check.ok,yes,ja
+rtl.check.failed,no,nee
+rtl.check.skipped,not tested,niet getest
+rtl.test.done,"All good: {device}, {rate} million samples per second.","Alles in orde: {device}, {rate} miljoen samples per seconde."
+rtl.test.live,Readings from the running receiver.,Metingen van de draaiende ontvanger.
+rtl.test.probe,Dongle opened for a second and closed again.,Dongle een seconde geopend en weer gesloten.
+rtl.test.detail,Driver message: {message},Melding van de driver: {message}
+rtl.test.why.found,"No dongle: check it is in the USB socket (better straight into the PC, not an unpowered hub) and that the driver is installed (see Driver).","Geen dongle: controleer of hij in de USB-poort zit (liever rechtstreeks in de pc, niet in een hub zonder voeding) en of de driver is geïnstalleerd (zie Driver)."
+rtl.test.why.opened,"The dongle is there but does not open: usually another program is using it (close SDR#, HDSDR, SDR++) or the WinUSB driver is missing (see Driver).","De dongle is er maar opent niet: meestal gebruikt een ander programma hem (sluit SDR#, HDSDR, SDR++) of ontbreekt de WinUSB-driver (zie Driver)."
+rtl.test.why.opened.linux,"The dongle is there but does not open: usually another program is using it, or the system dvb module holds it or permissions are missing (see Driver).","De dongle is er maar opent niet: meestal gebruikt een ander programma hem, of de dvb-module van het systeem houdt hem voor zichzelf, of er ontbreken rechten (zie Driver)."
+rtl.test.why.samples,"It opens but sends no samples: unplug and replug the dongle, try another USB socket (preferably a USB 2.0 one on the PC) and test again.","Hij opent maar stuurt geen samples: haal de dongle los en sluit hem opnieuw aan, probeer een andere USB-poort (bij voorkeur een USB 2.0-poort van de pc) en test opnieuw."
+rtl.drv.win.intro,"On Windows the dongle needs the WinUSB driver, installed once with the free Zadig program:","Onder Windows heeft de dongle de WinUSB-driver nodig, die je één keer installeert met het gratis programma Zadig:"
+rtl.drv.win.1,Download Zadig from zadig.akeo.ie and start it (no installation needed).,Download Zadig van zadig.akeo.ie en start het (installeren is niet nodig).
+rtl.drv.win.2,Menu “Options” › “List All Devices”.,Menu “Options” › “List All Devices”.
+rtl.drv.win.3,"In the list choose “Bulk-In, Interface (Interface 0)” (sometimes “RTL2838UHIDIR”). Never choose the keyboard, mouse or sound card.","Kies in de lijst “Bulk-In, Interface (Interface 0)” (soms “RTL2838UHIDIR”). Kies nooit het toetsenbord, de muis of de geluidskaart."
+rtl.drv.win.4,To the right of the green arrow choose “WinUSB” and press “Replace Driver” (or “Install Driver”). Wait until it finishes.,Kies rechts van de groene pijl “WinUSB” en druk op “Replace Driver” (of “Install Driver”). Wacht tot het klaar is.
+rtl.drv.win.5,Unplug and replug the dongle: the “RTL-SDR (…)” input appears in Settings › Audio.,Haal de dongle los en sluit hem opnieuw aan: bij Instellingen › Audio verschijnt de ingang “RTL-SDR (…)”.
+rtl.drv.busy,"The dongle opens in one program at a time: if SDR#, HDSDR or SDR++ is using it, close it first.","De dongle kan maar in één programma tegelijk worden geopend: als SDR#, HDSDR of SDR++ hem gebruikt, sluit dat dan eerst."
+rtl.drv.linux.intro,"On Linux no driver is needed, but the system module “dvb_usb_rtl28xxu” grabs the dongle for TV and must be excluded:","Onder Linux is geen driver nodig, maar de systeemmodule “dvb_usb_rtl28xxu” pakt de dongle in voor tv en moet worden uitgesloten:"
+rtl.drv.linux.1,Create the file /etc/modprobe.d/blacklist-rtlsdr.conf with the line “blacklist dvb_usb_rtl28xxu”.,Maak het bestand /etc/modprobe.d/blacklist-rtlsdr.conf aan met de regel “blacklist dvb_usb_rtl28xxu”.
+rtl.drv.linux.2,To use it without being administrator install the udev rules of the rtl-sdr package (for example “sudo apt install rtl-sdr”).,Om hem zonder beheerder te gebruiken installeer je de udev-regels van het pakket rtl-sdr (bijvoorbeeld “sudo apt install rtl-sdr”).
+rtl.drv.linux.3,Restart the computer (or “sudo rmmod dvb_usb_rtl28xxu”) and plug the dongle in again.,Start de computer opnieuw op (of “sudo rmmod dvb_usb_rtl28xxu”) en sluit de dongle opnieuw aan.
 auto.title,Automation,Automatisering
 auto.unavailable,Automation is not available on this Aurora.,Automatisering is niet beschikbaar in deze Aurora.
 auto.status,Status,Status

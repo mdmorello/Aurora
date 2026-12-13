@@ -914,6 +914,104 @@ sdr.radiosText,"TCI: SunSDR2 (Pro, DX, QS) and ColibriNANO with ExpertSDR2/3, AN
 sdr.guideTci,Guide: SDR with TCI,Руководство: SDR с TCI
 sdr.guideQmap,Guide: QMAP,Руководство: QMAP
 sdr.opened,Opened in the main window.,Открыто в главном окне.
+sw.pg.rtlsdr,RTL-SDR dongle,Донгл RTL-SDR
+rtl.grp.status,Status,Состояние
+rtl.grp.dongle,Dongle,Донгл
+rtl.grp.gain,Gain and correction,Усиление и коррекция
+rtl.grp.modes,Modes: AGC and audio band,Режимы: AGC и звуковая полоса
+rtl.grp.test,Dongle test,Проверка донгла
+rtl.grp.driver,Driver,Драйвер
+rtl.unavailable,The RTL-SDR dongle works only with Aurora’s own engine: this engine does not handle it.,Донгл RTL-SDR работает только с собственным движком Aurora: этот движок его не поддерживает.
+rtl.notInput,The receiver starts when you choose the “RTL-SDR (…)” input in Settings › Audio. Meanwhile you can already set everything here.,"Приёмник включается, когда в Настройки › Аудио ты выбираешь вход «RTL-SDR (…)». А пока всё можно настроить уже здесь."
+rtl.openAudio,Open Audio,Открыть Аудио
+rtl.limits,"The dongle only receives: you still need the radio to transmit. It covers about 0.5 MHz to 1.7 GHz; below 28.8 MHz the V4 uses its HF upconverter, the V3 direct sampling.","Донгл только принимает: для передачи по-прежнему нужна радиостанция. Он охватывает примерно от 0,5 МГц до 1,7 ГГц; ниже 28,8 МГц V4 использует свой КВ-конвертер, а V3 — прямую оцифровку."
+rtl.tuned,Tuning,Настройка
+rtl.tuned.value,{freq} MHz in {mode},"{freq} МГц, {mode}"
+tip.rtl.tuned,"The frequency and mode the dongle is receiving: they follow the frequency and mode chosen in Aurora, as the radio would.","Частота и режим, которые сейчас принимает донгл: они следуют за частотой и режимом, выбранными в Aurora, как это делала бы радиостанция."
+rtl.branch,How it receives,Способ приёма
+rtl.branch.direct_sampling.help,"Direct sampling: below 28.8 MHz the V3 skips the tuner and reads the antenna directly. It works, but it is less sensitive, the tuner gain has no effect and strong out-of-band signals can show up as false signals: a 30 MHz low-pass filter helps.","Прямая оцифровка: ниже 28,8 МГц V3 обходит тюнер и читает антенну напрямую. Это работает, но чувствительность ниже, усиление тюнера не действует, а сильные сигналы вне диапазона могут появляться как ложные: поможет фильтр нижних частот на 30 МГц."
+rtl.branch.hf_converter.help,"HF upconverter: below 28.8 MHz the V4 moves the short waves higher by itself, where the tuner works well. Nothing to do.","КВ-конвертер: ниже 28,8 МГц V4 сама переносит короткие волны выше, туда, где тюнер работает хорошо. Делать ничего не нужно."
+rtl.branch.tuner.help,"Tuner: above 28.8 MHz (VHF and UHF) the dongle uses its normal tuner, the best way.","Тюнер: выше 28,8 МГц (УКВ и ДМВ) донгл использует обычный тюнер — это лучший способ."
+rtl.level,Input level,Уровень на входе
+tip.rtl.level,"How much signal reaches the dongle’s converter (0 dBFS = full). Set the gain so the bar stays in the middle zone, about -40 to -8 dBFS, with no samples at the limit. Too much gain saturates and creates false signals; too little loses the weak ones.","Сколько сигнала приходит на преобразователь донгла (0 dBFS = полная шкала). Подбери усиление так, чтобы полоса оставалась в средней зоне, примерно от -40 до -8 dBFS, без отсчётов на пределе. Слишком большое усиление перегружает и создаёт ложные сигналы; слишком малое теряет слабые."
+rtl.level.value,{db} dBFS,{db} dBFS
+rtl.level.clipped,{pct} % of samples at the limit,{pct} % отсчётов на пределе
+rtl.level.none,No reading: the receiver is off.,Измерения нет: приёмник выключен.
+rtl.level.low,Weak: raise the gain,Слабо: увеличь усиление
+rtl.level.good,Good,Хорошо
+rtl.level.high,Too strong: lower the gain,Слишком сильно: уменьши усиление
+rtl.dongle,Dongle to use,Какой донгл использовать
+tip.rtl.dongle,"With a single dongle leave “The first one found”. With several, choose the right one: Aurora recognises it by its serial number. Changing it reopens reception.","С одним донглом оставь «Первый найденный». Если их несколько, выбери нужный: Aurora узнаёт его по серийному номеру. Смена открывает приём заново."
+rtl.dongle.first,The first one found,Первый найденный
+rtl.dongle.serial,s/n {serial},с/н {serial}
+rtl.dongle.noSerial,no serial number,без серийного номера
+rtl.dongle.none,No dongle connected right now.,Сейчас ни один донгл не подключён.
+rtl.dongle.missing,The chosen dongle (s/n {serial}) is not connected right now: Aurora waits and opens it as soon as you plug it in.,"Выбранный донгл (с/н {serial}) сейчас не подключён: Aurora ждёт и откроет его, как только ты его подключишь."
+rtl.dongle.sameSerial,"Several dongles share the same serial number ({serial}): Aurora cannot tell them apart. Change it on one with rtl_eeprom (for example “rtl_eeprom -d 1 -s 00000002”), then unplug it and plug it back in.","У нескольких донглов одинаковый серийный номер ({serial}): Aurora их не различает. Измени его у одного с помощью rtl_eeprom (например, «rtl_eeprom -d 1 -s 00000002»), затем отключи и снова подключи его."
+rtl.gain.auto,Automatic gain,Автоматическое усиление
+tip.rtl.gain.auto,"On: the tuner chooses by itself. Off: you choose it with the slider; usually better, because automatic tends to saturate with a good antenna. Applies at once.","Включено: тюнер выбирает сам. Выключено: ты выбираешь ползунком; обычно так лучше, потому что автоматика с хорошей антенной склонна перегружаться. Применяется сразу."
+rtl.gain,Gain,Усиление
+tip.rtl.gain,"The tuner gain, from 0 to 49.6 dB. Start at about 30 dB and watch the level above: raise it if weak, lower it if samples at the limit or false signals appear. Applies at once, without stopping reception. In direct sampling (V3 below 28.8 MHz) it has no effect.","Усиление тюнера, от 0 до 49,6 дБ. Начни примерно с 30 дБ и следи за уровнем вверху: увеличь, если он слабый, уменьши, если появляются отсчёты на пределе или ложные сигналы. Применяется сразу, приём не прерывается. При прямой оцифровке (V3 ниже 28,8 МГц) не действует."
+rtl.gain.value,{db} dB,{db} дБ
+rtl.ppm,Frequency correction (ppm),Коррекция частоты (ppm)
+tip.rtl.ppm,"Corrects the error of the dongle’s crystal, in parts per million (-200 to 200). V3 and V4 have a precise crystal (TCXO): leave 0. With cheap dongles tune a signal of known frequency (an FT8 station, a beacon) and change the value until the signal sits where it should. Applies at once.","Исправляет погрешность кварца донгла, в миллионных долях (от -200 до 200). У V3 и V4 точный кварц (TCXO): оставь 0. С дешёвыми донглами настройся на сигнал известной частоты (станцию FT8, маяк) и меняй значение, пока сигнал не окажется там, где должен. Применяется сразу."
+rtl.bias,Bias-T (power on the antenna),Bias-T (питание антенны)
+tip.rtl.bias,"Puts 4.5 V on the antenna connector, to power a preamplifier or converter that needs it. Off by default. Applies at once.","Подаёт 4,5 В на антенный разъём, чтобы питать предусилитель или конвертер, которому это нужно. По умолчанию выключено. Применяется сразу."
+rtl.bias.warn,"Warning: with the bias-T on do not connect antennas that are a DC short (loops, folded dipoles, antennas with a balun or transformer) or devices that do not want voltage: the dongle or the device can be damaged. Turn it on only if you know it is needed.","Внимание: при включённом Bias-T не подключай антенны, замкнутые по постоянному току (рамки, шлейф-диполи, антенны с балуном или трансформатором), и устройства, которым напряжение не нужно: донгл или устройство могут выйти из строя. Включай его, только если знаешь, что это нужно."
+rtl.offset,Offset from centre (kHz),Смещение от центра (кГц)
+tip.rtl.offset,"The dongle tunes a little above the chosen frequency, so the signal does not fall on the spike that is always at the centre. Default 50 kHz, fine almost always; -1000 to 1000 kHz. Changing it reopens reception.","Донгл настраивается немного выше выбранной частоты, чтобы сигнал не попадал на пик, который всегда есть в центре. По умолчанию 50 кГц, почти всегда подходит; от -1000 до 1000 кГц. Изменение открывает приём заново."
+rtl.fixedGain,Fixed audio gain (AGC off),Фиксированное усиление звука (AGC выключен)
+tip.rtl.fixedGain,"The audio gain in the groups with AGC off (by default the digital modes), -20 to 40 dB. Set it so Aurora’s input level, at the bottom of the main page, sits in the middle as with a radio. Applies at once.","Усиление звука в группах с выключенным AGC (по умолчанию цифровые режимы), от -20 до 40 дБ. Подбери его так, чтобы входной уровень Aurora, внизу главной страницы, был посередине, как с радиостанцией. Применяется сразу."
+rtl.group.digital,"Digital modes (FT8, FT4, WSPR, JT, Q65, MSK144, FST4)","Цифровые режимы (FT8, FT4, WSPR, JT, Q65, MSK144, FST4)"
+rtl.group.voice,"Voice (USB, LSB, SSB, AM, FM)","Телефония (USB, LSB, SSB, AM, FM)"
+rtl.group.other,"Other modes (CW, PSK, RTTY, SSTV, fax…)","Другие режимы (CW, PSK, RTTY, SSTV, факс…)"
+rtl.agc,AGC,AGC
+tip.rtl.agc,"AGC keeps the volume steady. For FT8, FT4 and WSPR it must be off: the decoder wants a steady level for the whole period. Slow suits voice, fast suits CW and signals that come and go. Applies at once.","AGC поддерживает громкость постоянной. Для FT8, FT4 и WSPR его нужно выключить: декодеру нужен неизменный уровень на протяжении всего периода. Медленный подходит для телефонии, быстрый — для CW и сигналов, которые то появляются, то пропадают. Применяется сразу."
+rtl.agc.off,Off (fixed gain),Выкл. (фиксированное усиление)
+rtl.agc.slow,Slow,Медленный
+rtl.agc.fast,Fast,Быстрый
+rtl.band,Audio band (Hz),Звуковая полоса (Гц)
+tip.rtl.band,"The audio band passed to the decoder and speaker: start 0 to 3000 Hz, end up to 6000 Hz, at least 200 Hz wide. Default 50-4000 Hz for digital modes (the whole waterfall) and 200-2900 Hz for voice. Applies at once.","Звуковая полоса, которая идёт на декодер и динамик: начало от 0 до 3000 Гц, конец до 6000 Гц, шириной не менее 200 Гц. По умолчанию 50-4000 Гц для цифровых режимов (весь водопад) и 200-2900 Гц для телефонии. Применяется сразу."
+rtl.band.from,from,от
+rtl.band.to,to,до
+rtl.reset,Restore defaults,Вернуть значения по умолчанию
+tip.rtl.reset,"Puts AGC, audio band and fixed gain of the three groups back to factory values. Gain, ppm, bias-T and dongle do not change.","Возвращает AGC, звуковую полосу и фиксированное усиление трёх групп к заводским значениям. Усиление, ppm, Bias-T и донгл не меняются."
+rtl.err.range,Out of range: {min} to {max}.,Вне допустимых пределов: от {min} до {max}.
+rtl.err.band,"Invalid band: start 0 to 3000 Hz, end up to 6000 Hz, at least 200 Hz wide.","Недопустимая полоса: начало от 0 до 3000 Гц, конец до 6000 Гц, шириной не менее 200 Гц."
+rtl.err.fix,Fix the marked values: nothing is saved while they are wrong.,"Исправь отмеченные значения: пока они неверны, ничего не сохраняется."
+rtl.err.save,Not saved: {reason},Не сохранено: {reason}
+rtl.saved,Saved and applied.,Сохранено и применено.
+rtl.saved.reopened,Saved: reception reopened with the new values.,Сохранено: приём открыт заново с новыми значениями.
+rtl.saved.off,Saved: it applies when the receiver is on.,"Сохранено: вступит в силу, когда приёмник будет включён."
+rtl.test.run,Test the dongle,Проверить донгл
+rtl.test.running,Testing…,Проверка…
+tip.rtl.test,"Checks in about a second that the dongle is there, opens, sends samples and at what level. With the receiver on it uses that; otherwise it opens the dongle for a moment and closes it.","За секунду проверяет, что донгл на месте, открывается, присылает отсчёты и с каким уровнем. Если приёмник включён, использует его; иначе ненадолго открывает донгл и снова закрывает."
+rtl.test.found,Dongle found,Донгл найден
+rtl.test.opened,It opens,Открывается
+rtl.test.samples,Samples arrive,Отсчёты поступают
+rtl.test.level,Level,Уровень
+rtl.check.ok,yes,да
+rtl.check.failed,no,нет
+rtl.check.skipped,not tested,не проверено
+rtl.test.done,"All good: {device}, {rate} million samples per second.","Всё в порядке: {device}, {rate} млн отсчётов в секунду."
+rtl.test.live,Readings from the running receiver.,Измерения работающего приёмника.
+rtl.test.probe,Dongle opened for a second and closed again.,Донгл открыт на секунду и снова закрыт.
+rtl.test.detail,Driver message: {message},Сообщение драйвера: {message}
+rtl.test.why.found,"No dongle: check it is in the USB socket (better straight into the PC, not an unpowered hub) and that the driver is installed (see Driver).","Донгла нет: проверь, что он вставлен в USB-разъём (лучше напрямую в ПК, а не в хаб без питания) и что драйвер установлен (см. Драйвер)."
+rtl.test.why.opened,"The dongle is there but does not open: usually another program is using it (close SDR#, HDSDR, SDR++) or the WinUSB driver is missing (see Driver).","Донгл на месте, но не открывается: обычно его использует другая программа (закрой SDR#, HDSDR, SDR++) или не установлен драйвер WinUSB (см. Драйвер)."
+rtl.test.why.opened.linux,"The dongle is there but does not open: usually another program is using it, or the system dvb module holds it or permissions are missing (see Driver).","Донгл на месте, но не открывается: обычно его использует другая программа, либо модуль dvb системы удерживает его себе, либо не хватает прав (см. Драйвер)."
+rtl.test.why.samples,"It opens but sends no samples: unplug and replug the dongle, try another USB socket (preferably a USB 2.0 one on the PC) and test again.","Открывается, но не присылает отсчёты: отключи и снова подключи донгл, попробуй другой USB-разъём (лучше USB 2.0 на ПК) и проверь ещё раз."
+rtl.drv.win.intro,"On Windows the dongle needs the WinUSB driver, installed once with the free Zadig program:","В Windows донгл работает с драйвером WinUSB, который один раз устанавливается бесплатной программой Zadig:"
+rtl.drv.win.1,Download Zadig from zadig.akeo.ie and start it (no installation needed).,Скачай Zadig с zadig.akeo.ie и запусти его (устанавливать не нужно).
+rtl.drv.win.2,Menu “Options” › “List All Devices”.,Меню «Options» › «List All Devices».
+rtl.drv.win.3,"In the list choose “Bulk-In, Interface (Interface 0)” (sometimes “RTL2838UHIDIR”). Never choose the keyboard, mouse or sound card.","В списке выбери «Bulk-In, Interface (Interface 0)» (иногда «RTL2838UHIDIR»). Никогда не выбирай клавиатуру, мышь или звуковую карту."
+rtl.drv.win.4,To the right of the green arrow choose “WinUSB” and press “Replace Driver” (or “Install Driver”). Wait until it finishes.,Справа от зелёной стрелки выбери «WinUSB» и нажми «Replace Driver» (или «Install Driver»). Дождись окончания.
+rtl.drv.win.5,Unplug and replug the dongle: the “RTL-SDR (…)” input appears in Settings › Audio.,Отключи и снова подключи донгл: в Настройки › Аудио появится вход «RTL-SDR (…)».
+rtl.drv.busy,"The dongle opens in one program at a time: if SDR#, HDSDR or SDR++ is using it, close it first.","Донгл открывается только в одной программе за раз: если его использует SDR#, HDSDR или SDR++, сначала закрой её."
+rtl.drv.linux.intro,"On Linux no driver is needed, but the system module “dvb_usb_rtl28xxu” grabs the dongle for TV and must be excluded:","В Linux драйвер не нужен, но модуль системы «dvb_usb_rtl28xxu» захватывает донгл для ТВ, и его нужно исключить:"
+rtl.drv.linux.1,Create the file /etc/modprobe.d/blacklist-rtlsdr.conf with the line “blacklist dvb_usb_rtl28xxu”.,Создай файл /etc/modprobe.d/blacklist-rtlsdr.conf со строкой «blacklist dvb_usb_rtl28xxu».
+rtl.drv.linux.2,To use it without being administrator install the udev rules of the rtl-sdr package (for example “sudo apt install rtl-sdr”).,"Чтобы пользоваться им без прав администратора, установи правила udev из пакета rtl-sdr (например, «sudo apt install rtl-sdr»)."
+rtl.drv.linux.3,Restart the computer (or “sudo rmmod dvb_usb_rtl28xxu”) and plug the dongle in again.,Перезагрузи компьютер (или выполни «sudo rmmod dvb_usb_rtl28xxu») и снова подключи донгл.
 auto.title,Automation,Автоматизация
 auto.unavailable,Automation is not available on this Aurora.,Автоматизация недоступна в этой версии Aurora.
 auto.status,Status,Состояние
