@@ -17,7 +17,7 @@
 //!   riaprendo la ricezione.
 
 use std::{
-    collections::VecDeque,
+    collections::{BTreeMap, VecDeque},
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex, MutexGuard, Weak,
@@ -28,12 +28,15 @@ use std::{
 
 use aurora_core::{Event, SpectrumRow};
 pub use remote_api::sdr_api::SdrSettings;
-use remote_api::sdr_api::{SdrAgc, SdrApplied, SdrBranch, SdrCheck, SdrControl, SdrDirect, SdrDongle, SdrErrorEntry, SdrModeGroup, SdrState, SdrStatus, SdrTestReport};
-use sdr_rtl::{AgcMode, AudioSink, Complex32, DeviceEntry, DeviceSelector, DirectMode, Gain, Mode, Passband, RxCommand, RxConfig, RxHandle, RxStats, RxStatus, SdrError, SourceFactory, SourceInfo, StatusSink};
+use remote_api::sdr_api::{SdrAgc, SdrApplied, SdrBranch, SdrCalibration, SdrCheck, SdrControl, SdrDirect, SdrDongle, SdrErrorEntry, SdrGroupsOn, SdrModeGroup, SdrReceiver, SdrRecordingFile, SdrState, SdrStatus, SdrTestReport, SdrTuning};
+use sdr_rtl::{AgcMode, AudioSink, CleanConfig, Complex32, DeviceEntry, DeviceSelector, DirectMode, Gain, Mode, NotchMode, Passband, RxCommand, RxConfig, RxHandle, RxStats, RxStatus, SdrError, SourceFactory, SourceInfo, StatusSink};
 use serde_json::{Value, json};
 use tokio::sync::broadcast;
 
 use crate::audio_control::InputStream;
+
+#[path = "sdr_tools.rs"]
+mod tools;
 
 /// L'inizio del nome dell'ingresso nella scheda Audio: «RTL-SDR (nome della chiavetta)».
 pub const SDR_INPUT_PREFIX: &str = "RTL-SDR";
@@ -126,6 +129,25 @@ fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
+/// Il server rtl_tcp delle impostazioni.
+fn tcp_target(s: &SdrSettings) -> sdr_rtl::tcp::TcpTarget {
+    sdr_rtl::tcp::TcpTarget { host: s.rtl_tcp.host.clone(), port: s.rtl_tcp.port, name: s.rtl_tcp.name.clone() }
+}
+
+/// Piu' chiavette: quella assegnata alla banda di `dial_hz` (`None` se la banda non e' assegnata o le chiavette sono una sola).
+fn assigned_serial(s: &SdrSettings, dial_hz: u64) -> Option<String> {
+    if !s.multi.enabled {
+        return None;
+    }
+    let band = remote_api::sdr_api::sdr_band_of(dial_hz)?;
+    s.multi.assignments.iter().find(|a| a.bands.iter().any(|b| b == band)).map(|a| a.serial.clone())
+}
+
+/// La frequenza da dare all'SDR per la frequenza della stazione: con «Ricevo con l'SDR, trasmetto con la radio» piu' lo spostamento.
+fn sdr_dial(s: &SdrSettings, dial_hz: u64) -> u64 {
+    if s.rx_split.enabled && dial_hz > 0 { (dial_hz as i64).saturating_add(s.rx_split.shift_hz).max(1) as u64 } else { dial_hz }
+}
+
 fn selector_of(s: &SdrSettings) -> DeviceSelector {
     match s.serial.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         Some(s) => DeviceSelector::Serial(s.to_string()),
@@ -141,6 +163,38 @@ pub struct Plan {
     pub agc: AgcMode,
     /// Squelch (dBFS) solo per la fonia, se acceso.
     pub squelch: Option<f32>,
+    /// Pulizia del segnale del gruppo del modo (spenta di base).
+    pub clean: CleanConfig,
+}
+
+/// Il gruppo di modi: digitale (famiglia WSJT), fonia o altri.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Group {
+    Digital,
+    Voice,
+    Other,
+}
+
+fn group_on(g: &SdrGroupsOn, group: Group) -> bool {
+    match group {
+        Group::Digital => g.digital,
+        Group::Voice => g.voice,
+        Group::Other => g.other,
+    }
+}
+
+/// La pulizia del segnale per un gruppo di modi: ogni parte vale solo se accesa e se il gruppo e' tra i suoi.
+pub fn clean_for(group: Group, s: &SdrSettings) -> CleanConfig {
+    let c = &s.clean;
+    let nb = (c.nb.enabled && group_on(&c.nb.groups, group)).then_some(c.nb.level);
+    let nr = (c.nr.enabled && group_on(&c.nr.groups, group)).then_some(c.nr.level);
+    // il notch automatico mai sui modi digitali (toglierebbe i loro toni), anche se un file scritto a mano lo chiedesse
+    let notch = (c.notch.enabled && group_on(&c.notch.groups, group) && !(c.notch.auto && group == Group::Digital)).then_some(if c.notch.auto {
+        NotchMode::Auto { level: c.notch.level }
+    } else {
+        NotchMode::Manual { freq_hz: c.notch.freq_hz as f32, width_hz: c.notch.width_hz as f32 }
+    });
+    CleanConfig { nb, nr, notch }
 }
 
 /// I modi della famiglia WSJT: il decodificatore guarda tutta la finestra fino a 4 kHz e un AGC che cambia livello dentro il periodo non
@@ -159,8 +213,8 @@ fn agc_of(agc: SdrAgc, s: &SdrSettings) -> AgcMode {
 }
 
 /// Un gruppo di modi come lo usa il ricevitore.
-fn group_plan(mode: Mode, g: &SdrModeGroup, s: &SdrSettings) -> Plan {
-    Plan { mode, passband: Passband { low_hz: g.low_hz as f32, high_hz: g.high_hz as f32 }, agc: agc_of(g.agc, s), squelch: None }
+fn group_plan(mode: Mode, g: &SdrModeGroup, s: &SdrSettings, group: Group) -> Plan {
+    Plan { mode, passband: Passband { low_hz: g.low_hz as f32, high_hz: g.high_hz as f32 }, agc: agc_of(g.agc, s), squelch: None, clean: clean_for(group, s) }
 }
 
 /// Il modo di Aurora (quello dello stato della stazione) tradotto per il ricevitore, con AGC e banda del suo gruppo (`sdr.json`):
@@ -174,7 +228,7 @@ pub fn plan_for(aurora_mode: &str, dial_hz: u64, settings: &SdrSettings) -> Plan
     let m = aurora_mode.trim().to_ascii_uppercase();
     let g = &settings.groups;
     let squelch = squelch_of(settings);
-    let voice = |mode| Plan { squelch, ..group_plan(mode, &g.voice, settings) };
+    let voice = |mode| Plan { squelch, ..group_plan(mode, &g.voice, settings, Group::Voice) };
     let wide_ok = sdr_rtl::wide_fm_supported(settings.sample_rate);
     match m.as_str() {
         "AM" => voice(Mode::Am),
@@ -186,10 +240,10 @@ pub fn plan_for(aurora_mode: &str, dial_hz: u64, settings: &SdrSettings) -> Plan
         "CW" | "CW-R" | "CWR" if settings.cw.enabled => {
             let c = &settings.cw;
             let half = c.width_hz as f32 / 2.0;
-            Plan { mode: Mode::Usb, passband: Passband { low_hz: c.pitch_hz as f32 - half, high_hz: c.pitch_hz as f32 + half }, agc: agc_of(c.agc, settings), squelch: None }
+            Plan { mode: Mode::Usb, passband: Passband { low_hz: c.pitch_hz as f32 - half, high_hz: c.pitch_hz as f32 + half }, agc: agc_of(c.agc, settings), squelch: None, clean: clean_for(Group::Other, settings) }
         }
-        _ if is_wsjt_family(&m) => group_plan(Mode::Usb, &g.digital, settings),
-        _ => group_plan(Mode::Usb, &g.other, settings),
+        _ if is_wsjt_family(&m) => group_plan(Mode::Usb, &g.digital, settings, Group::Digital),
+        _ => group_plan(Mode::Usb, &g.other, settings, Group::Other),
     }
 }
 
@@ -199,6 +253,8 @@ pub fn plan_for(aurora_mode: &str, dial_hz: u64, settings: &SdrSettings) -> Plan
 pub struct Tuner {
     dial: Option<u64>,
     plan: Option<Plan>,
+    /// L'ultimo modo di Aurora chiesto (per le registrazioni).
+    pub mode: String,
 }
 
 impl Tuner {
@@ -210,6 +266,7 @@ impl Tuner {
             out.push(RxCommand::Dial(dial_hz));
         }
         if !mode.trim().is_empty() {
+            self.mode = mode.trim().to_string();
             let plan = plan_for(mode, self.dial.unwrap_or(dial_hz), settings);
             let old = self.plan;
             if old.map(|o| o.mode) != Some(plan.mode) {
@@ -223,6 +280,10 @@ impl Tuner {
             }
             if old.map(|o| o.squelch) != Some(plan.squelch) {
                 out.push(RxCommand::Squelch(plan.squelch));
+            }
+            // la pulizia spenta e' quella con cui parte il ricevitore: si manda solo quando cambia
+            if old.map_or(CleanConfig::default(), |o| o.clean) != plan.clean {
+                out.push(RxCommand::Clean(plan.clean));
             }
             self.plan = Some(plan);
         }
@@ -337,8 +398,30 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 struct Active {
     id: u64,
     handle: Option<RxHandle>,
+    /// Piu' chiavette: le altre, aperte e pronte ma senza demodulare (numero di serie e ricevitore).
+    others: Vec<(String, RxHandle)>,
     audio: AudioSink,
     status: StatusSink,
+}
+
+impl Active {
+    /// Ferma tutti i ricevitori (quello in uso e gli altri).
+    fn stop_all(&mut self) {
+        if let Some(mut h) = self.handle.take() {
+            h.stop();
+        }
+        for (_, mut h) in self.others.drain(..) {
+            h.stop();
+        }
+    }
+}
+
+/// Lo stato di una delle chiavette accese insieme.
+#[derive(Default, Clone)]
+struct RxLite {
+    state: SdrState,
+    message: Option<String>,
+    stats: Option<Arc<RxStats>>,
 }
 
 /// Da dove leggere frequenza e modo della stazione quando la sintonia non li ha ancora visti (il primo ricevitore dopo l'accensione).
@@ -401,10 +484,34 @@ struct Monitor {
     out: Mutex<Option<MonitorOut>>,
     /// La trasmissione e' in corso: niente in cuffia (l'audio della chiavetta non deve finire nella radio).
     muted: AtomicBool,
+    /// «Ricevo con l'SDR, trasmetto con la radio» con il silenzio in trasmissione: in TX cascata e decodificatore ricevono zeri.
+    blank_tx: AtomicBool,
     error: Mutex<Option<String>>,
+    /// La registrazione dell'audio (WAV) in corso.
+    wav: Mutex<Option<sdr_rtl::record::WavWriter>>,
+    /// Perche' l'ultima registrazione dell'audio si e' fermata da sola.
+    wav_error: Mutex<Option<String>>,
 }
 
 impl Monitor {
+    /// Vero se adesso l'audio dell'SDR va sostituito dal silenzio (trasmissione in corso con la radio).
+    fn blanking(&self) -> bool {
+        self.blank_tx.load(Ordering::Relaxed) && self.muted.load(Ordering::Relaxed)
+    }
+
+    /// La registrazione dell'audio, se c'e'; finita (limite o errore) si chiude e lo si dice.
+    fn record(&self, samples: &[f32]) {
+        let Ok(mut slot) = self.wav.try_lock() else { return };
+        if let Some(w) = slot.as_mut()
+            && !w.push(samples)
+        {
+            if let Some(e) = w.error() {
+                *lock(&self.wav_error) = Some(e.to_string());
+            }
+            *slot = None;
+        }
+    }
+
     fn feed(&self, samples: &[f32]) {
         if self.muted.load(Ordering::Relaxed) {
             return;
@@ -453,6 +560,22 @@ pub struct SdrManager {
     errors: Mutex<VecDeque<SdrErrorEntry>>,
     /// Thread avviati da questo gestore (elenco e sintonia): servono alle prove («spento = nessun thread»).
     threads: AtomicUsize,
+    /// Chi decide la frequenza adesso e la memoria in uso.
+    tuning: Mutex<SdrTuning>,
+    memory: Mutex<Option<usize>>,
+    /// Piu' chiavette: la chiavetta in uso (numero di serie) e lo stato di ognuna.
+    current_serial: Mutex<Option<String>>,
+    receivers: Mutex<BTreeMap<String, RxLite>>,
+    /// La scansione tra le memorie (thread `sdr-scanner`).
+    scan: Mutex<Option<tools::ScanRun>>,
+    scan_on_signal: AtomicBool,
+    /// La registrazione dell'IQ in corso e l'ultimo errore di una registrazione.
+    rec_iq: Mutex<Option<tools::RecIq>>,
+    rec_error: Mutex<Option<String>>,
+    /// La registrazione in riascolto.
+    playback: Mutex<Option<String>>,
+    /// La cartella dei dati (registrazioni di base); `None` nelle prove senza file.
+    data_dir: Mutex<Option<PathBuf>>,
 }
 
 /// L'uscita vera dell'ascolto in cuffia: lo stesso tipo di uscita della trasmissione (`tx_native::CpalSink`), su entrambi i canali.
@@ -470,7 +593,7 @@ impl SdrManager {
     /// Come `new`, con chi apre l'uscita dell'ascolto in cuffia (nelle prove una finta).
     pub fn with_monitor(settings: SdrSettings, factory: FactoryMaker, lister: DeviceLister, monitor_opener: MonitorOpener) -> Arc<SdrManager> {
         let held = !settings.autostart;
-        Arc::new(SdrManager {
+        let manager = Arc::new(SdrManager {
             settings: Mutex::new(settings),
             file: Mutex::new(None),
             factory,
@@ -493,7 +616,20 @@ impl SdrManager {
             monitor_opener,
             errors: Mutex::new(VecDeque::new()),
             threads: AtomicUsize::new(0),
-        })
+            tuning: Mutex::new(SdrTuning::Station),
+            memory: Mutex::new(None),
+            current_serial: Mutex::new(None),
+            receivers: Mutex::new(BTreeMap::new()),
+            scan: Mutex::new(None),
+            scan_on_signal: AtomicBool::new(false),
+            rec_iq: Mutex::new(None),
+            rec_error: Mutex::new(None),
+            playback: Mutex::new(None),
+            data_dir: Mutex::new(None),
+        });
+        let split = manager.current_settings().rx_split;
+        manager.monitor.blank_tx.store(split.enabled && split.mute_tx, Ordering::Relaxed);
+        manager
     }
 
     /// Il gestore con la chiavetta vera e le impostazioni di `data_dir/sdr.json` (scritto con i valori di base se manca). Non tocca l'USB e
@@ -508,10 +644,17 @@ impl SdrManager {
         }
         let manager = SdrManager::new(
             settings,
-            Box::new(|s: &SdrSettings| Box::new(sdr_rtl::rtl::RtlFactory { selector: selector_of(s) }) as Box<dyn SourceFactory>),
+            Box::new(|s: &SdrSettings| {
+                if s.rtl_tcp.enabled {
+                    Box::new(sdr_rtl::tcp::RtlTcpFactory { target: tcp_target(s) }) as Box<dyn SourceFactory>
+                } else {
+                    Box::new(sdr_rtl::rtl::RtlFactory { selector: selector_of(s) }) as Box<dyn SourceFactory>
+                }
+            }),
             Box::new(sdr_rtl::rtl::list_devices),
         );
         manager.save_to(path);
+        *lock(&manager.data_dir) = Some(data_dir.to_path_buf());
         manager
     }
 
@@ -603,8 +746,12 @@ impl SdrManager {
         if !self.enabled() {
             return Vec::new();
         }
-        self.refresh_devices();
         let settings = self.current_settings();
+        if settings.rtl_tcp.enabled {
+            // un server in rete: niente ricerca USB, l'ingresso c'e' sempre (la connessione si prova all'apertura)
+            return vec![input_name(&tcp_target(&settings).label())];
+        }
+        self.refresh_devices();
         lock(&self.devices).iter().map(|d| input_name(settings.name_of(d.serial.as_deref()).unwrap_or(&d.name))).collect()
     }
 
@@ -628,8 +775,7 @@ impl SdrManager {
                 match rx.blocking_recv() {
                     Ok(Event::Status(s)) => match weak.upgrade() {
                         Some(m) => {
-                            m.monitor.muted.store(s.transmitting, Ordering::Relaxed);
-                            m.on_station(s.dial_hz, &s.mode);
+                            m.on_status(s.dial_hz, &s.mode, s.transmitting);
                         }
                         None => break,
                     },
@@ -667,23 +813,107 @@ impl SdrManager {
         }
     }
 
-    /// La stazione e' su `dial_hz` in `mode`: si manda al ricevitore solo cio' che cambia. Ritorna i comandi mandati.
+    /// Lo stato della stazione con la trasmissione: in trasmissione l'ascolto in cuffia tace; con «Ricevo con l'SDR, trasmetto con la
+    /// radio» la sintonia dell'SDR resta ferma (la frequenza mostrata in TX puo' essere quella di trasmissione) e riparte a fine TX. Durante
+    /// la trasmissione la scansione si ferma.
+    pub fn on_status(&self, dial_hz: u64, mode: &str, transmitting: bool) -> Vec<RxCommand> {
+        self.monitor.muted.store(transmitting, Ordering::Relaxed);
+        if transmitting && lock(&self.scan).is_some() {
+            self.stop_scan_quiet();
+        }
+        if transmitting && self.current_settings().rx_split.enabled {
+            self.remember_station(dial_hz, mode);
+            return Vec::new();
+        }
+        self.on_station(dial_hz, mode)
+    }
+
+    fn remember_station(&self, dial_hz: u64, mode: &str) {
+        let mut st = lock(&self.station);
+        if dial_hz > 0 {
+            st.0 = dial_hz;
+        }
+        if !mode.trim().is_empty() {
+            st.1 = mode.to_string();
+        }
+    }
+
+    /// La stazione e' su `dial_hz` in `mode`: si manda al ricevitore solo cio' che cambia. Ritorna i comandi mandati. Se la frequenza
+    /// la decide altro (una memoria, la scansione, il riascolto, la taratura) la stazione si ricorda soltanto.
     pub fn on_station(&self, dial_hz: u64, mode: &str) -> Vec<RxCommand> {
-        {
-            let mut st = lock(&self.station);
-            if dial_hz > 0 {
-                st.0 = dial_hz;
-            }
-            if !mode.trim().is_empty() {
-                st.1 = mode.to_string();
-            }
+        self.remember_station(dial_hz, mode);
+        if *lock(&self.tuning) != SdrTuning::Station {
+            return Vec::new();
         }
         let settings = self.current_settings();
-        let cmds = lock(&self.tuner).update(dial_hz, mode, &settings);
+        let dial = sdr_dial(&settings, dial_hz);
+        if dial > 0 {
+            self.switch_receiver(&settings, dial);
+        }
+        let cmds = lock(&self.tuner).update(dial, mode, &settings);
         if !cmds.is_empty() {
             self.send(&cmds);
         }
         cmds
+    }
+
+    /// Torna a seguire la stazione (dopo una memoria, la scansione, il riascolto o la taratura): la sintonia riparte da capo.
+    fn follow_station(&self) {
+        *lock(&self.tuning) = SdrTuning::Station;
+        *lock(&self.memory) = None;
+        *lock(&self.tuner) = Tuner::default();
+        let (dial, mode) = lock(&self.station).clone();
+        let mode = if mode.is_empty() { "FT8".to_string() } else { mode };
+        self.on_station(dial, &mode);
+    }
+
+    /// Porta l'SDR su una frequenza e un modo decisi da altro (memoria, scansione, taratura), senza toccare la stazione ne' la radio.
+    fn tune_to(&self, kind: SdrTuning, dial_hz: u64, mode: &str) {
+        *lock(&self.tuning) = kind;
+        let settings = self.current_settings();
+        self.switch_receiver(&settings, dial_hz);
+        let mut t = lock(&self.tuner);
+        *t = Tuner::default();
+        let cmds = t.update(dial_hz, mode, &settings);
+        drop(t);
+        self.send(&cmds);
+    }
+
+    /// Piu' chiavette: se la banda di `dial_hz` e' assegnata a un'altra chiavetta, quella diventa la chiavetta in uso (era gia' aperta e
+    /// pronta) e la sintonia riparte da capo su di lei. Vero se ha cambiato.
+    fn switch_receiver(&self, settings: &SdrSettings, dial_hz: u64) -> bool {
+        let Some(wanted) = assigned_serial(settings, dial_hz) else { return false };
+        if lock(&self.current_serial).as_deref() == Some(wanted.as_str()) {
+            return false;
+        }
+        // una registrazione dell'IQ vale per una chiavetta e un centro: si chiude
+        if lock(&self.rec_iq).is_some() {
+            self.stop_iq();
+        }
+        let mut current = lock(&self.current_serial);
+        let mut slot = lock(&self.active);
+        let Some(a) = slot.as_mut() else { return false };
+        let Some(idx) = a.others.iter().position(|(s, _)| *s == wanted) else { return false };
+        let (_, next) = a.others.remove(idx);
+        next.send(RxCommand::Process(true));
+        let stats = next.stats();
+        if let Some(old) = a.handle.replace(next) {
+            old.send(RxCommand::Process(false));
+            a.others.push((current.clone().unwrap_or_default(), old));
+        }
+        *current = Some(wanted.clone());
+        drop(slot);
+        drop(current);
+        *lock(&self.stats) = Some(stats);
+        *lock(&self.tuner) = Tuner::default();
+        // lo stato mostrato diventa quello della chiavetta nuova
+        if let Some(r) = lock(&self.receivers).get(&wanted) {
+            let mut st = lock(&self.status);
+            st.state = r.state;
+            st.message = r.message.clone();
+        }
+        tracing::info!("piu' chiavette: in uso quella della banda di {dial_hz} Hz");
+        true
     }
 
     /// Le impostazioni del ricevitore per l'apertura (chiavetta da `sdr.json`, sintonia dall'ultimo stato della stazione) e la sintonia che
@@ -702,6 +932,7 @@ impl SdrManager {
             }
         }
         let mode = if mode.is_empty() { "FT8".to_string() } else { mode };
+        let dial = sdr_dial(settings, dial);
         let mut cfg = RxConfig {
             gain: gain_of(settings),
             ppm: settings.ppm,
@@ -720,6 +951,7 @@ impl SdrManager {
         cfg.passband = plan.passband;
         cfg.agc = plan.agc;
         cfg.squelch_db = plan.squelch;
+        cfg.clean = plan.clean;
         let mut tuner = Tuner::default();
         tuner.update(cfg.dial_hz, &mode, settings);
         (cfg, tuner)
@@ -744,14 +976,71 @@ impl SdrManager {
         apply_rx_status(&mut lock(&self.status), s);
     }
 
-    /// Avvia il ricevitore sull'uscita data. Errore se la catena non accetta le impostazioni.
-    fn start_rx(&self, audio: &AudioSink, status: &StatusSink) -> Result<RxHandle, String> {
+    /// Avvia il ricevitore sull'uscita data (con piu' chiavette: tutte, quella della banda in uso demodula e le altre restano pronte).
+    /// Errore se la catena non accetta le impostazioni.
+    fn start_rx(self: &Arc<Self>, audio: &AudioSink, status: &StatusSink) -> Result<(RxHandle, Vec<(String, RxHandle)>), String> {
         let settings = self.current_settings();
         let cfg = self.rx_config(&settings);
-        let handle = sdr_rtl::start((self.factory)(&settings), cfg, Arc::clone(audio), Arc::clone(status))?;
-        *lock(&self.stats) = Some(handle.stats());
+        lock(&self.receivers).clear();
+        if !settings.multi.enabled {
+            *lock(&self.current_serial) = None;
+            let handle = sdr_rtl::start((self.factory)(&settings), cfg, Arc::clone(audio), Arc::clone(status))?;
+            *lock(&self.stats) = Some(handle.stats());
+            self.open_monitor(&settings);
+            return Ok((handle, Vec::new()));
+        }
+        let current = assigned_serial(&settings, cfg.dial_hz).or_else(|| settings.multi.assignments.first().map(|a| a.serial.clone())).unwrap_or_default();
+        *lock(&self.current_serial) = Some(current.clone());
+        let mut main = None;
+        let mut others = Vec::new();
+        for a in &settings.multi.assignments {
+            let one = SdrSettings { serial: Some(a.serial.clone()), ..settings.clone() };
+            let serial = a.serial.clone();
+            let weak = Arc::downgrade(self);
+            let main_status = Arc::clone(status);
+            let sink: StatusSink = Arc::new(move |s: &RxStatus| {
+                if let Some(m) = weak.upgrade() {
+                    m.set_receiver_status(&serial, s);
+                    if lock(&m.current_serial).as_deref() == Some(serial.as_str()) {
+                        main_status(s);
+                    }
+                }
+            });
+            let is_current = a.serial == current;
+            let h = match sdr_rtl::start((self.factory)(&one), RxConfig { process: is_current, ..cfg.clone() }, Arc::clone(audio), sink) {
+                Ok(h) => h,
+                Err(e) => {
+                    // le chiavette gia' avviate si fermano con l'errore
+                    for (_, mut h) in others {
+                        RxHandle::stop(&mut h);
+                    }
+                    if let Some(mut h) = main {
+                        RxHandle::stop(&mut h);
+                    }
+                    return Err(e);
+                }
+            };
+            lock(&self.receivers).insert(a.serial.clone(), RxLite { state: SdrState::Opening, message: None, stats: Some(h.stats()) });
+            if is_current {
+                main = Some(h);
+            } else {
+                others.push((a.serial.clone(), h));
+            }
+        }
+        let main = main.ok_or_else(|| "nessuna chiavetta assegnata".to_string())?;
+        *lock(&self.stats) = Some(main.stats());
         self.open_monitor(&settings);
-        Ok(handle)
+        Ok((main, others))
+    }
+
+    /// Lo stato di una delle chiavette accese insieme.
+    fn set_receiver_status(&self, serial: &str, s: &RxStatus) {
+        let mut all = lock(&self.receivers);
+        let r = all.entry(serial.to_string()).or_default();
+        let mut tmp = SdrStatus { state: r.state, message: r.message.clone(), ..SdrStatus::default() };
+        apply_rx_status(&mut tmp, s);
+        r.state = tmp.state;
+        r.message = tmp.message;
     }
 
     /// Apre l'ingresso: l'audio va alla cascata, al livello e al decodificatore (`tap`) come quello del TCI. Ritorna subito anche senza
@@ -767,8 +1056,19 @@ impl SdrManager {
         let (feed, sink) = audio_spectrum::run_tci_feed(rows, events, Some(tap));
         // l'audio va anche in cuffia, se l'ascolto e' acceso (il passaggio sopravvive alle riaperture)
         let monitor = Arc::clone(&self.monitor);
+        let silence: Mutex<Vec<f32>> = Mutex::new(Vec::new());
         let audio: AudioSink = Arc::new(move |samples: &[f32], rate: u32| {
+            if monitor.blanking() {
+                // in trasmissione con la radio: stessa durata, solo silenzio (la cascata e il decodificatore non perdono il tempo)
+                let mut z = lock(&silence);
+                z.clear();
+                z.resize(samples.len(), 0.0);
+                sink(&z, rate);
+                monitor.record(&z);
+                return;
+            }
             sink(samples, rate);
+            monitor.record(samples);
             monitor.feed(samples);
         });
         let weak: Weak<SdrManager> = Arc::downgrade(self);
@@ -777,18 +1077,19 @@ impl SdrManager {
                 m.set_rx_status(s);
             }
         });
-        let handle = if self.held.load(Ordering::SeqCst) {
+        let (handle, others) = if self.held.load(Ordering::SeqCst) {
             lock(&self.status).state = SdrState::Held;
-            None
+            (None, Vec::new())
         } else {
-            Some(self.start_rx(&audio, &status)?)
+            let (h, o) = self.start_rx(&audio, &status)?;
+            (Some(h), o)
         };
         let id = {
             let mut n = lock(&self.next_id);
             *n += 1;
             *n
         };
-        *lock(&self.active) = Some(Active { id, handle, audio, status });
+        *lock(&self.active) = Some(Active { id, handle, others, audio, status });
         tracing::info!("ingresso RTL-SDR aperto ({name})");
         Ok(Box::new(SdrInput { manager: Arc::clone(self), id, name: name.trim().to_string(), _feed: feed }))
     }
@@ -799,23 +1100,40 @@ impl SdrManager {
             let mut a = lock(&self.active);
             if a.as_ref().is_some_and(|x| id.is_none_or(|i| i == x.id)) { a.take() } else { None }
         };
-        if let Some(a) = taken {
-            if let Some(mut h) = a.handle {
-                h.stop();
-            }
+        if let Some(mut a) = taken {
+            self.stop_scan_quiet();
+            self.stop_recordings();
+            a.stop_all();
             *lock(&self.stats) = None;
+            lock(&self.receivers).clear();
             self.close_monitor();
             apply_rx_status(&mut lock(&self.status), &RxStatus::Stopped);
+            if lock(&self.playback).take().is_some() || *lock(&self.tuning) != SdrTuning::Station {
+                *lock(&self.tuning) = SdrTuning::Station;
+                *lock(&self.memory) = None;
+            }
         }
     }
 
     /// Ferma la ricezione ma tiene l'ingresso aperto (in attesa di «Avvia»). Vero se c'era un ricevitore acceso.
     fn pause(&self) -> bool {
-        let handle = lock(&self.active).as_mut().and_then(|a| a.handle.take());
+        self.stop_scan_quiet();
+        self.stop_recordings();
+        let (handle, others) = match lock(&self.active).as_mut() {
+            Some(a) => (a.handle.take(), std::mem::take(&mut a.others)),
+            None => (None, Vec::new()),
+        };
+        for (_, mut h) in others {
+            h.stop();
+        }
+        lock(&self.receivers).clear();
         let Some(mut h) = handle else { return false };
         h.stop();
         *lock(&self.stats) = None;
         self.close_monitor();
+        if lock(&self.playback).take().is_some() {
+            *lock(&self.tuning) = SdrTuning::Station;
+        }
         true
     }
 
@@ -840,7 +1158,10 @@ impl SdrManager {
         {
             let (audio, status) = (Arc::clone(&a.audio), Arc::clone(&a.status));
             match self.start_rx(&audio, &status) {
-                Ok(h) => a.handle = Some(h),
+                Ok((h, o)) => {
+                    a.handle = Some(h);
+                    a.others = o;
+                }
                 Err(e) => {
                     self.push_error(e.clone());
                     apply_rx_status(&mut lock(&self.status), &RxStatus::Failed(e));
@@ -854,20 +1175,26 @@ impl SdrManager {
 
     /// Riapre il ricevitore acceso con le impostazioni di adesso (altra chiavetta, altro spostamento), sulla stessa uscita: l'ingresso scelto
     /// nella scheda Audio resta aperto. Vero se c'era un ricevitore da riaprire.
-    fn reopen(&self) -> bool {
+    fn reopen(self: &Arc<Self>) -> bool {
+        self.stop_scan_quiet();
+        self.stop_recordings();
         let mut slot = lock(&self.active);
         let Some(a) = slot.as_mut() else {
             return false;
         };
-        let Some(mut old) = a.handle.take() else {
+        if a.handle.is_none() {
             return false;
-        };
-        old.stop();
+        }
+        a.stop_all();
         *lock(&self.stats) = None;
+        if lock(&self.playback).take().is_some() {
+            *lock(&self.tuning) = SdrTuning::Station;
+        }
         let (audio, status) = (Arc::clone(&a.audio), Arc::clone(&a.status));
         match self.start_rx(&audio, &status) {
-            Ok(handle) => {
+            Ok((handle, others)) => {
                 a.handle = Some(handle);
+                a.others = others;
                 tracing::info!("ricevitore RTL-SDR riaperto con le impostazioni nuove");
             }
             Err(e) => {
@@ -926,6 +1253,7 @@ impl SdrManager {
             save_settings(&new, &path).map_err(|e| format!("{SETTINGS_FILE} non scritto: {e}"))?;
         }
         *lock(&self.settings) = new.clone();
+        self.monitor.blank_tx.store(new.rx_split.enabled && new.rx_split.mute_tx, Ordering::Relaxed);
         if !new.enabled {
             // spento: il ricevitore si ferma, la scheda Audio vede l'ingresso perso e lo chiude
             if old.enabled {
@@ -944,9 +1272,18 @@ impl SdrManager {
             self.refresh_devices();
             return Ok(SdrApplied::default());
         }
-        if old.offset_hz != new.offset_hz || old.serial != new.serial || old.sample_rate != new.sample_rate || old.direct_sampling != new.direct_sampling {
+        if old.offset_hz != new.offset_hz || old.serial != new.serial || old.sample_rate != new.sample_rate || old.direct_sampling != new.direct_sampling || old.rtl_tcp != new.rtl_tcp || old.multi != new.multi {
             let reopened = self.reopen();
             return Ok(SdrApplied { live: false, reopened });
+        }
+        if old.rx_split != new.rx_split {
+            // l'SDR torna a seguire la radio (con lo spostamento nuovo): memorie e scansione si fermano
+            if new.rx_split.enabled {
+                self.stop_scan_quiet();
+            }
+            if *lock(&self.tuning) != SdrTuning::Playback {
+                self.follow_station();
+            }
         }
         let mut cmds = Vec::new();
         if old.gain_db != new.gain_db {
@@ -980,6 +1317,21 @@ impl SdrManager {
         if let Some(obj) = settings.as_object_mut() {
             let names = obj.get("names").and_then(Value::as_object).map_or(0, |n| n.len());
             obj.insert("names".into(), json!(format!("{names} nomi dati (non inclusi)")));
+            // niente cartelle (hanno il nome dell'utente), indirizzi di rete o nomi delle memorie (possono avere un nominativo)
+            if let Some(r) = obj.get_mut("recording").and_then(Value::as_object_mut)
+                && r.get("folder").is_some_and(|f| !f.is_null())
+            {
+                r.insert("folder".into(), json!("(scelta)"));
+            }
+            if let Some(t) = obj.get_mut("rtl_tcp").and_then(Value::as_object_mut) {
+                for k in ["host", "name"] {
+                    if t.get(k).and_then(Value::as_str).is_some_and(|v| !v.is_empty()) {
+                        t.insert(k.into(), json!("(dato)"));
+                    }
+                }
+            }
+            let mems = obj.get("memories").and_then(Value::as_array).map_or(0, Vec::len);
+            obj.insert("memories".into(), json!(format!("{mems} memorie (non incluse)")));
             if let Some(m) = obj.get_mut("monitor").and_then(Value::as_object_mut)
                 && m.get("device").is_some_and(|d| !d.is_null())
             {
@@ -1054,6 +1406,42 @@ impl SdrManager {
         }
         st.monitor = lock(&self.monitor.out).as_ref().map(|m| m.name.clone());
         st.monitor_error = lock(&self.monitor.error).clone();
+        if let Some(stats) = lock(&self.stats).as_ref()
+            && st.state == SdrState::Connected
+        {
+            st.channel_dbfs = stats.channel_dbfs();
+            st.rate_in = stats.rate_in();
+        }
+        let current = lock(&self.current_serial).clone();
+        st.receivers = settings
+            .multi
+            .assignments
+            .iter()
+            .filter(|_| settings.multi.enabled)
+            .map(|a| {
+                let r = lock(&self.receivers).get(&a.serial).cloned().unwrap_or_default();
+                let running = r.state == SdrState::Connected;
+                SdrReceiver {
+                    serial: a.serial.clone(),
+                    label: settings.name_of(Some(&a.serial)).map(str::to_string),
+                    bands: a.bands.clone(),
+                    state: if r.stats.is_some() { r.state } else { SdrState::Off },
+                    current: current.as_deref() == Some(a.serial.as_str()),
+                    level_dbfs: r.stats.as_ref().filter(|_| running).and_then(|x| x.level()).map(|l| l.0),
+                    cpu_pct: r.stats.as_ref().filter(|_| running).and_then(|x| x.load()).map(|l| l * 100.0),
+                    message: r.message,
+                }
+            })
+            .collect();
+        st.tuning = *lock(&self.tuning);
+        st.memory = *lock(&self.memory);
+        st.scan_on_signal = self.scan_on_signal.load(Ordering::Relaxed);
+        st.recording = self.recording_status();
+        st.recording_error = lock(&self.rec_error).clone().or_else(|| lock(&self.monitor.wav_error).clone());
+        st.playback = lock(&self.playback).clone();
+        st.rx_split = settings.rx_split.enabled;
+        st.tx_muted = self.monitor.blanking();
+        st.network = settings.rtl_tcp.enabled;
         st
     }
 
@@ -1105,13 +1493,16 @@ impl SdrManager {
         let status = self.status_now();
         // 1. trovata (con il ricevitore acceso e collegato vale anche se l'elenco non la mostra ancora)
         let connected = stats.is_some() && status.state == SdrState::Connected;
-        if devices.is_empty() && !connected {
+        // un server rtl_tcp non sta nell'elenco USB: «trovata» vale se e' impostato, «si apre» dice se risponde
+        let network = settings.rtl_tcp.enabled;
+        if devices.is_empty() && !connected && !network {
             r.found = SdrCheck::Failed;
             r.message = Some(SdrError::NotFound.to_string());
             return r;
         }
         if let Some(want) = settings.serial.as_deref()
             && !connected
+            && !network
             && !devices.iter().any(|d| d.serial.as_deref() == Some(want))
         {
             r.found = SdrCheck::Failed;
@@ -1214,6 +1605,33 @@ impl SdrControl for SdrHandle {
     fn diagnostics(&self) -> Value {
         self.0.diagnostics_value()
     }
+
+    fn record(&self, kind: &str, run: bool) -> Result<SdrStatus, String> {
+        self.0.record(kind, run)?;
+        Ok(self.0.status_now())
+    }
+
+    fn recordings(&self) -> Result<Vec<SdrRecordingFile>, String> {
+        self.0.list_recordings()
+    }
+
+    fn delete_recording(&self, name: &str) -> Result<(), String> {
+        self.0.delete_recording(name)
+    }
+
+    fn playback(&self, name: Option<String>) -> Result<SdrStatus, String> {
+        self.0.play(name)?;
+        Ok(self.0.status_now())
+    }
+
+    fn calibrate(&self, reference_hz: u64, seconds: f32) -> Result<SdrCalibration, String> {
+        self.0.calibrate(reference_hz, seconds)
+    }
+
+    fn scanner(&self, action: &str, index: Option<usize>) -> Result<SdrStatus, String> {
+        self.0.scanner(action, index)?;
+        Ok(self.0.status_now())
+    }
 }
 
 /// L'ingresso RTL-SDR aperto: chiuderlo ferma il ricevitore (prima) e poi il passaggio verso cascata e decodificatore.
@@ -1297,11 +1715,11 @@ mod tests {
     fn aurora_modes_become_the_right_receiver_settings() {
         let base = on();
         let ft8 = plan_for("FT8", 14_074_000, &base);
-        assert_eq!(ft8, Plan { mode: Mode::Usb, passband: Passband::DIGITAL, agc: AgcMode::Off { gain_db: 0.0 }, squelch: None });
+        assert_eq!(ft8, Plan { mode: Mode::Usb, passband: Passband::DIGITAL, agc: AgcMode::Off { gain_db: 0.0 }, squelch: None, clean: CleanConfig::default() });
         for m in ["FT4", "WSPR", "JT65", "Q65", "MSK144", "FST4W"] {
             assert_eq!(plan_for(m, 7_074_000, &base), ft8, "{m}");
         }
-        assert_eq!(plan_for("SSB", 7_100_000, &base), Plan { mode: Mode::Lsb, passband: Passband::VOICE, agc: AgcMode::SLOW, squelch: None });
+        assert_eq!(plan_for("SSB", 7_100_000, &base), Plan { mode: Mode::Lsb, passband: Passband::VOICE, agc: AgcMode::SLOW, squelch: None, clean: CleanConfig::default() });
         assert_eq!(plan_for("SSB", 14_200_000, &base).mode, Mode::Usb);
         assert_eq!(plan_for("am", 7_100_000, &base).mode, Mode::Am);
         assert_eq!(plan_for("FM", 145_500_000, &base).mode, Mode::Fm);
@@ -1312,7 +1730,7 @@ mod tests {
         mine.groups.voice = SdrModeGroup { agc: SdrAgc::Fast, low_hz: 100, high_hz: 3_000 };
         mine.groups.other.agc = SdrAgc::Off;
         assert_eq!(plan_for("FT8", 14_074_000, &mine).agc, AgcMode::Off { gain_db: 12.0 });
-        assert_eq!(plan_for("LSB", 7_100_000, &mine), Plan { mode: Mode::Lsb, passband: Passband { low_hz: 100.0, high_hz: 3_000.0 }, agc: AGC_FAST, squelch: None });
+        assert_eq!(plan_for("LSB", 7_100_000, &mine), Plan { mode: Mode::Lsb, passband: Passband { low_hz: 100.0, high_hz: 3_000.0 }, agc: AGC_FAST, squelch: None, clean: CleanConfig::default() });
         assert_eq!(plan_for("RTTY", 14_080_000, &mine).agc, AgcMode::Off { gain_db: 12.0 });
     }
 
@@ -1487,7 +1905,7 @@ mod tests {
         }
         fn set_ppm(&mut self, ppm: i32) -> Result<(), SdrError> {
             lock(&self.log).push(format!("ppm {ppm}"));
-            Ok(())
+            self.inner.set_ppm(ppm)
         }
         fn set_bias_tee(&mut self, on: bool) -> Result<(), SdrError> {
             lock(&self.log).push(format!("bias {on}"));
@@ -1843,4 +2261,226 @@ mod tests {
         assert_eq!(errors[0].message, SdrError::Busy.to_string());
         drop(input);
     }
+
+    /// Secondo giro: un gestore con una chiavetta finta configurabile (portante, errore del quarzo) e la cartella dei dati.
+    fn tool_manager(settings: SdrSettings, ppm_error: f64, carrier_hz: Option<f64>) -> (Arc<SdrManager>, Arc<Mutex<Vec<String>>>, PathBuf) {
+        let log: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let l = Arc::clone(&log);
+        let factory: FactoryMaker = Box::new(move |s: &SdrSettings| {
+            let (l, serial) = (Arc::clone(&l), s.serial.clone());
+            Box::new(FnFactory(move |t: &sdr_rtl::Tuning| {
+                lock(&l).push(format!("open {} serial {:?}", t.center_hz, serial));
+                let mut src = SynthSource::new(t.sample_rate, t.center_hz).with_noise(0.02, 5).with_ppm_error(ppm_error).realtime(true);
+                let _ = src.set_ppm(t.ppm);
+                if let Some(rf) = carrier_hz {
+                    src = src.with_signal(SynthSignal::Tone { rf_hz: rf, amplitude: 0.3 });
+                }
+                Ok(Box::new(Recorder { inner: src, log: Arc::clone(&l) }) as Box<dyn IqSource>)
+            })) as Box<dyn SourceFactory>
+        });
+        let manager = SdrManager::new(
+            SdrSettings { enabled: true, ..settings },
+            factory,
+            Box::new(|| Ok(vec![DeviceEntry { index: 0, name: "Blog V4".into(), serial: Some("A".into()) }, DeviceEntry { index: 1, name: "Blog V4".into(), serial: Some("B".into()) }])),
+        );
+        manager.scan_once();
+        let dir = std::env::temp_dir().join(format!("aurora-sdr-tools-{}-{}", std::process::id(), now_ms()));
+        std::fs::create_dir_all(&dir).unwrap();
+        *lock(&manager.data_dir) = Some(dir.clone());
+        (manager, log, dir)
+    }
+
+    #[test]
+    fn the_second_round_is_off_by_default_and_costs_nothing() {
+        let d = SdrSettings::default();
+        assert!(!d.clean.nb.enabled && !d.clean.nr.enabled && !d.clean.notch.enabled && !d.rtl_tcp.enabled && !d.multi.enabled && !d.rx_split.enabled && d.memories.is_empty());
+        let plan = plan_for("USB", 14_200_000, &on());
+        assert_eq!(plan.clean, CleanConfig::default(), "nessuna pulizia di base");
+        let (manager, _, dir) = tool_manager(SdrSettings::default(), 0.0, None);
+        let before = manager.threads_started();
+        let (input, _rx) = open_input(&manager);
+        wait_for("ricezione", 20, || manager.status().state == SdrState::Connected);
+        assert_eq!(manager.threads_started(), before, "registrazione, scansione e altre chiavette non partono da sole");
+        let st = manager.status();
+        assert!(st.receivers.is_empty() && st.recording.is_none() && st.playback.is_none() && !st.rx_split && !st.tx_muted && st.tuning == SdrTuning::Station);
+        drop(input);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn cleaning_reaches_the_receiver_only_where_chosen() {
+        let mut s = on();
+        s.clean.nb.enabled = true;
+        s.clean.notch = remote_api::sdr_api::SdrNotch { enabled: true, auto: true, ..Default::default() };
+        let digital = plan_for("FT8", 14_074_000, &s);
+        assert_eq!(digital.clean.nb, None, "di base il soppressore non tocca i modi digitali");
+        assert_eq!(digital.clean.notch, None, "il notch automatico mai sui modi digitali");
+        let voice = plan_for("USB", 14_200_000, &s);
+        assert!(voice.clean.nb.is_some());
+        assert!(matches!(voice.clean.notch, Some(NotchMode::Auto { .. })));
+        let mut t = Tuner::default();
+        let first = t.update(14_200_000, "USB", &s);
+        assert!(first.iter().any(|c| matches!(c, RxCommand::Clean(_))));
+        assert!(!t.update(14_210_000, "USB", &s).iter().any(|c| matches!(c, RxCommand::Clean(_))), "la pulizia si manda solo se cambia");
+    }
+
+    #[test]
+    fn receive_with_the_sdr_transmit_with_the_radio() {
+        let mut s = SdrSettings::default();
+        s.rx_split = remote_api::sdr_api::SdrRxSplit { enabled: true, shift_hz: 120, mute_tx: true };
+        s.memories = vec![remote_api::sdr_api::SdrMemory { name: "faro".into(), freq_hz: 28_200_000, mode: "CW".into() }];
+        let (manager, _, dir) = tool_manager(s, 0.0, None);
+        let (input, _rx) = open_input(&manager);
+        wait_for("ricezione", 20, || manager.status().state == SdrState::Connected);
+        let sent = manager.on_status(14_074_000, "FT8", false);
+        assert!(sent.contains(&RxCommand::Dial(14_074_120)), "lo spostamento si aggiunge: {sent:?}");
+        // in trasmissione la sintonia resta ferma e l'audio va in silenzio
+        assert!(manager.on_status(14_075_000, "FT8", true).is_empty());
+        assert!(manager.status().tx_muted);
+        // finita la trasmissione riprende dalla frequenza ricordata
+        let sent = manager.on_status(14_075_000, "FT8", false);
+        assert!(sent.contains(&RxCommand::Dial(14_075_120)), "{sent:?}");
+        assert!(!manager.status().tx_muted);
+        // memorie e scansione ferme con questa opzione
+        assert_eq!(manager.scanner("tune", Some(0)), Err("rx_split".into()));
+        drop(input);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn memories_and_scanning_move_only_the_sdr_and_stop_on_tx() {
+        let mut s = SdrSettings::default();
+        s.memories = vec![
+            remote_api::sdr_api::SdrMemory { name: "uno".into(), freq_hz: 7_100_000, mode: "LSB".into() },
+            remote_api::sdr_api::SdrMemory { name: "due".into(), freq_hz: 145_500_000, mode: "FM".into() },
+        ];
+        s.scanner.dwell_ms = 500;
+        let (manager, _, dir) = tool_manager(s, 0.0, None);
+        let (input, _rx) = open_input(&manager);
+        wait_for("ricezione", 20, || manager.status().state == SdrState::Connected);
+        manager.on_station(14_074_000, "FT8");
+        manager.scanner("tune", Some(1)).unwrap();
+        let st = manager.status();
+        assert_eq!((st.tuning, st.memory, st.dial_hz), (SdrTuning::Memory, Some(1), 145_500_000));
+        // la stazione cambia: l'SDR resta sulla memoria
+        assert!(manager.on_station(21_074_000, "FT8").is_empty());
+        manager.scanner("start", Some(0)).unwrap();
+        assert_eq!(manager.status().tuning, SdrTuning::Scan);
+        wait_for("la scansione passa alla memoria successiva", 10, || manager.status().memory == Some(1));
+        // la trasmissione la ferma
+        manager.on_status(21_074_000, "FT8", true);
+        assert_ne!(manager.status().tuning, SdrTuning::Scan);
+        manager.on_status(21_074_000, "FT8", false);
+        manager.scanner("follow", None).unwrap();
+        let st = manager.status();
+        assert_eq!((st.tuning, st.dial_hz), (SdrTuning::Station, 21_074_000), "torna a seguire la stazione");
+        drop(input);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn recording_listing_replay_and_delete() {
+        let mut s = SdrSettings::default();
+        s.sample_rate = 960_000;
+        s.offset_hz = 50_000;
+        s.recording.max_seconds = 2;
+        let (manager, _, dir) = tool_manager(s, 0.0, Some(14_075_500.0));
+        let (input, rx) = open_input(&manager);
+        wait_for("ricezione", 20, || manager.status().state == SdrState::Connected);
+        manager.on_station(14_074_000, "USB");
+        manager.record("iq", true).unwrap();
+        assert_eq!(manager.record("iq", true), Err("busy".into()));
+        manager.record("audio", true).unwrap();
+        wait_for("la registrazione IQ si ferma al limite", 20, || manager.status().recording.as_ref().is_none_or(|r| r.kind != "iq"));
+        manager.record("audio", false).unwrap();
+        let files = manager.list_recordings().unwrap();
+        let iq = files.iter().find(|f| f.kind == "iq").expect("file IQ");
+        assert!(files.iter().any(|f| f.kind == "audio" && f.format == "wav"));
+        assert_eq!((iq.dial_hz, iq.center_hz, iq.sample_rate), (14_074_000, 14_124_000, 960_000));
+        assert!((iq.seconds - 2.0).abs() < 0.2, "durata {}", iq.seconds);
+        // un file non di Aurora non compare e non si cancella
+        std::fs::write(dir.join(tools::REC_DIR).join("aurora-sdr-iq-altro.cu8"), b"xx").unwrap();
+        assert!(!manager.list_recordings().unwrap().iter().any(|f| f.name == "aurora-sdr-iq-altro.cu8"));
+        assert_eq!(manager.delete_recording("aurora-sdr-iq-altro.cu8"), Err("not_found".into()));
+        assert_eq!(manager.delete_recording("../x.cu8"), Err("bad_name".into()));
+        // riascolto: la sorgente diventa il file, sulla frequenza registrata
+        manager.play(Some(iq.name.clone())).unwrap();
+        let st = manager.status();
+        assert_eq!((st.tuning, st.playback.as_deref(), st.dial_hz), (SdrTuning::Playback, Some(iq.name.as_str()), 14_074_000));
+        assert_eq!(manager.delete_recording(&iq.name), Err("in_use".into()));
+        while rx.recv_timeout(Duration::from_millis(10)).is_ok() {}
+        wait_for("audio dal file", 10, || rx.recv_timeout(Duration::from_millis(200)).is_ok());
+        manager.play(None).unwrap();
+        assert_eq!(manager.status().playback, None);
+        manager.delete_recording(&iq.name).unwrap();
+        assert!(!manager.list_recordings().unwrap().iter().any(|f| f.name == iq.name));
+        drop(input);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_ppm_wizard_measures_a_fast_crystal() {
+        let mut s = SdrSettings::default();
+        s.sample_rate = 960_000;
+        let (manager, _, dir) = tool_manager(s, 23.0, Some(10_000_000.0));
+        let (input, _rx) = open_input(&manager);
+        wait_for("ricezione", 20, || manager.status().state == SdrState::Connected);
+        manager.on_station(14_074_000, "FT8");
+        let c = manager.calibrate(10_000_000, 2.0).unwrap();
+        assert!(c.found, "{c:?}");
+        assert!((c.suggested_ppm - 23).abs() <= 1, "segno della correzione: {c:?}");
+        // applicata, la nuova misura non vede quasi piu' errore
+        let mut fixed = manager.current_settings();
+        fixed.ppm = c.suggested_ppm;
+        manager.apply_settings(fixed).unwrap();
+        let again = manager.calibrate(10_000_000, 2.0).unwrap();
+        assert!(again.error_ppm.abs() < 0.5, "{again:?}");
+        let st = manager.status();
+        assert_eq!((st.tuning, st.dial_hz), (SdrTuning::Station, 14_074_000), "dopo la misura torna alla stazione");
+        // non durante la trasmissione
+        manager.on_status(14_074_000, "FT8", true);
+        assert_eq!(manager.calibrate(10_000_000, 1.0).map(|_| ()), Err("transmitting".into()));
+        drop(input);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_sdr_report_hides_folders_addresses_and_memory_names() {
+        let mut s = on();
+        s.recording.folder = Some("C:\\Utenti\\Mario\\SDR".into());
+        s.rtl_tcp = remote_api::sdr_api::SdrRtlTcp { enabled: false, host: "casa-mario.lan".into(), port: 1234, name: "Soffitta".into() };
+        s.memories = vec![remote_api::sdr_api::SdrMemory { name: "IU3ABC casa".into(), freq_hz: 145_500_000, mode: "FM".into() }];
+        let manager = SdrManager::new(s, Box::new(|_s: &SdrSettings| Box::new(FnFactory(|_t: &sdr_rtl::Tuning| Err(SdrError::NotFound))) as Box<dyn SourceFactory>), Box::new(|| Ok(Vec::new())));
+        let text = manager.diagnostics_value().to_string();
+        for secret in ["Mario", "casa-mario", "Soffitta", "IU3ABC"] {
+            assert!(!text.contains(secret), "{secret} nel rapporto: {text}");
+        }
+        assert!(text.contains("1 memorie"), "{text}");
+    }
+
+    #[test]
+    fn several_dongles_follow_the_band() {
+        let mut s = SdrSettings::default();
+        s.multi = remote_api::sdr_api::SdrMulti {
+            enabled: true,
+            assignments: vec![
+                remote_api::sdr_api::SdrAssign { serial: "A".into(), bands: vec!["20m".into()] },
+                remote_api::sdr_api::SdrAssign { serial: "B".into(), bands: vec!["40m".into()] },
+            ],
+        };
+        let (manager, log, dir) = tool_manager(s, 0.0, None);
+        manager.on_station(14_074_000, "FT8");
+        let (input, _rx) = open_input(&manager);
+        wait_for("ricezione", 20, || manager.status().state == SdrState::Connected);
+        wait_for("le due chiavette aperte", 20, || lock(&log).iter().any(|l| l.contains("serial Some(\"A\")")) && lock(&log).iter().any(|l| l.contains("serial Some(\"B\")")));
+        let current = |m: &SdrManager| m.status().receivers.iter().find(|r| r.current).map(|r| r.serial.clone());
+        assert_eq!(current(&manager).as_deref(), Some("A"));
+        manager.on_station(7_074_000, "FT8");
+        assert_eq!(current(&manager).as_deref(), Some("B"), "40 m va alla seconda chiavetta");
+        assert_eq!(manager.status().receivers.len(), 2);
+        drop(input);
+        assert!(manager.status().receivers.iter().all(|r| r.state == SdrState::Off));
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
+
