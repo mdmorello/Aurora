@@ -1,7 +1,7 @@
 {
   "name": "aurora-desktop",
   "private": true,
-  "version": "1.6.15",
+  "version": "1.6.16",
   "license": "GPL-3.0-only",
   "scripts": {
     "tauri": "tauri"

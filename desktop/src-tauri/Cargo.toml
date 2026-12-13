@@ -1,6 +1,6 @@
 [package]
 name = "aurora-desktop"
-version = "1.6.15"
+version = "1.6.16"
 description = "Aurora per Windows: il programma con il core dentro, il vassoio, l'avvio automatico e gli aggiornamenti"
 authors = ["Tiziano Cassone (IU3WJQ)"]
 edition = "2024"
