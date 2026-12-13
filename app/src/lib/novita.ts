@@ -30,7 +30,7 @@ export const NOVITA_PROSSIMA: readonly Omit<Novita, 'version' | 'released'>[] = 
 export const NOVITA: readonly Novita[] = [
   {
     version: '1.6.16',
-    released: '2026-12-13T18:00:00Z',
+    released: '2026-12-13T17:44:19Z',
     kind: 'new',
     featured: true,
     title: [
@@ -52,7 +52,7 @@ export const NOVITA: readonly Novita[] = [
   },
   {
     version: '1.6.16',
-    released: '2026-12-13T18:00:00Z',
+    released: '2026-12-13T17:44:19Z',
     kind: 'new',
     title: [
       "SSTV: nuovo modo MP73",
@@ -73,7 +73,7 @@ export const NOVITA: readonly Novita[] = [
   },
   {
     version: '1.6.16',
-    released: '2026-12-13T18:00:00Z',
+    released: '2026-12-13T17:44:19Z',
     kind: 'fixed',
     title: [
       "Cat4OM: VFO B sul display della radio",
@@ -94,7 +94,7 @@ export const NOVITA: readonly Novita[] = [
   },
   {
     version: '1.6.16',
-    released: '2026-12-13T18:00:00Z',
+    released: '2026-12-13T17:44:19Z',
     kind: 'fixed',
     title: [
       "WSPR: paese giusto di chi trasmette",
@@ -115,7 +115,7 @@ export const NOVITA: readonly Novita[] = [
   },
   {
     version: '1.6.16',
-    released: '2026-12-13T18:00:00Z',
+    released: '2026-12-13T17:44:19Z',
     kind: 'fixed',
     title: [
       "Telefono: associazione che non si perde",
@@ -136,7 +136,7 @@ export const NOVITA: readonly Novita[] = [
   },
   {
     version: '1.6.16',
-    released: '2026-12-13T18:00:00Z',
+    released: '2026-12-13T17:44:19Z',
     kind: 'fixed',
     title: [
       "Menu e righe colorate più leggibili",
@@ -157,7 +157,7 @@ export const NOVITA: readonly Novita[] = [
   },
   {
     version: '1.6.16',
-    released: '2026-12-13T18:00:00Z',
+    released: '2026-12-13T17:44:19Z',
     kind: 'fixed',
     title: [
       "Correzioni di bug minori e piccoli miglioramenti",
