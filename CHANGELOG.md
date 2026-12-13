@@ -6,6 +6,10 @@
 
 - SSTV: nuovo modo MP73 (famiglia MP di MMSSTV, usato in FM su 2 m, 145.500 MHz; richiesta di Les, #189), in ricezione e trasmissione: 320x256 a colori, righe a coppie come i PD (sincronismo 9 ms, 140 ms per canale), circa 73 s, con il VIS esteso a 16 bit di MMSSTV.
 
+### Corretto
+
+- Elenchi di decodifica (Attivita' di banda, Finestra RX): nelle righe con lo sfondo chiesto da un programma collegato (Highlight Callsign) il nome del paese, l'ora, DT e frequenza restavano chiari e non si leggevano sul fondo chiaro; ora prendono il colore a contrasto come il resto della riga. Corretto sulle regole CSS, non visto in un'installazione vera.
+
 ## 1.6.15 - 2026-12-12
 
 ### Aggiunto

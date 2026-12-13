@@ -5757,8 +5757,15 @@ html[data-theme='light'] .update-strip--error { color: #a3161b; }
 .decode-row.decode-row--hl-fg .data,
 .decode-row.decode-row--hl-fg .num,
 .decode-row.decode-row--hl-fg .decode-where,
+.decode-row.decode-row--hl-fg .decode-country,
+.decode-row.decode-row--hl-fg .w-country,
+.decode-row.decode-row--hl-fg .muted,
+.decode-row.decode-row--hl-fg .c-time,
+.decode-row.decode-row--hl-fg .c-dt,
+.decode-row.decode-row--hl-fg .c-freq,
 .decode-row.decode-row--hl-fg .w-km {
   color: var(--hl-fg) !important;
+  opacity: 1 !important;
   text-shadow: none !important;
 }
 
