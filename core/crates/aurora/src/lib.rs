@@ -858,6 +858,9 @@ fn hrdlog_account(r: &remote_api::engine_settings::Reports) -> Option<reporting:
 /// modo) e la scrittura di `ALL.TXT`. Ogni invio ha il suo thread e i suoi tempi massimi: non ferma mai il motore.
 fn wire_reporting(store: &Arc<remote_api::engine_settings::EngineSettingsStore>, bus: &Bus, controls: &Arc<engine_native::NativeControls>, data_dir: &Path, tx_power: String, prompt: Arc<remote_api::log_prompt::LogPrompt>, logbook: &Arc<Logbook>, dxcc: Option<Arc<DxccDb>>) {
     use remote_api::engine_settings::Feature;
+    #[cfg(target_os = "linux")]
+    let secrets: Arc<dyn reporting::secret::SecretStore> = Arc::new(reporting::secret::LinuxKeyringSecrets);
+    #[cfg(not(target_os = "linux"))]
     let secrets: Arc<dyn reporting::secret::SecretStore> = Arc::new(reporting::secret::ProtectedFiles::new(data_dir));
     store.set_secrets(Arc::clone(&secrets));
     store.set_feature(Feature::AllTxt, true);

@@ -98,6 +98,74 @@ impl SecretStore for ProtectedFiles {
     }
 }
 
+/// Segreti nel portachiavi di sistema su Linux (Secret Service D-Bus: gnome-keyring, KWallet,
+/// ...), tramite il crate `secret-service` in modalita' bloccante. Gli attributi sono il
+/// servizio del programma e il nome del segreto; le voci stanno nella collezione predefinita
+/// dell'utente e sopravvivono a riavvii e disconnessioni.
+#[cfg(target_os = "linux")]
+pub struct LinuxKeyringSecrets;
+
+#[cfg(target_os = "linux")]
+const KEYRING_SERVICE: &str = "aurora";
+
+#[cfg(target_os = "linux")]
+fn keyring_attrs(name: &str) -> std::collections::HashMap<&str, &str> {
+    std::collections::HashMap::from([("service", KEYRING_SERVICE), ("username", name)])
+}
+
+#[cfg(target_os = "linux")]
+fn keyring_collection() -> Result<secret_service::blocking::Collection<'static>, String> {
+    // La collezione in prestito dal servizio va tenuta viva quanto basta per l'operazione:
+    // il servizio e' piccolo e queste letture/scritture sono rare.
+    let service = Box::leak(Box::new(secret_service::blocking::SecretService::connect(secret_service::EncryptionType::Plain).map_err(|e| e.to_string())?));
+    let collection = service.get_default_collection().map_err(|e| e.to_string())?;
+    // Sbloccata di norma dalla sessione; se e' chiusa, `unlock` chiede all'agente nella
+    // sessione grafica (solo quando serve davvero leggere o salvare un segreto).
+    if collection.is_locked().unwrap_or(false) {
+        collection.unlock().map_err(|e| e.to_string())?;
+    }
+    Ok(collection)
+}
+
+#[cfg(target_os = "linux")]
+impl SecretStore for LinuxKeyringSecrets {
+    fn get(&self, name: &str) -> Option<String> {
+        let collection = keyring_collection().ok()?;
+        let items = collection.search_items(keyring_attrs(name)).ok()?;
+        let item = items.into_iter().next()?;
+        String::from_utf8(item.get_secret().ok()?).ok()
+    }
+
+    fn set(&self, name: &str, value: &str) -> Result<(), String> {
+        let collection = keyring_collection()?;
+        if value.is_empty() {
+            // Cancellare un segreto che non c'e' non e' un errore.
+            if let Ok(items) = collection.search_items(keyring_attrs(name)) {
+                for item in items {
+                    item.delete().map_err(|e| e.to_string())?;
+                }
+            }
+            Ok(())
+        } else {
+            collection
+                .create_item(&format!("{KEYRING_SERVICE}/{name}"), keyring_attrs(name), value.as_bytes(), true, "text/plain; charset=utf8")
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        }
+    }
+
+    fn has(&self, name: &str) -> bool {
+        keyring_collection().is_ok_and(|c| c.search_items(keyring_attrs(name)).is_ok_and(|items| !items.is_empty()))
+    }
+
+    fn available(&self) -> bool {
+        // Disponibile se il servizio dei segreti risponde con una collezione predefinita
+        // raggiungibile. Uno sblocco non si forza qui: al salvataggio lo fa `set`.
+        let Ok(service) = secret_service::blocking::SecretService::connect(secret_service::EncryptionType::Plain) else { return false };
+        service.get_default_collection().is_ok_and(|c| !c.is_locked().unwrap_or(true))
+    }
+}
+
 /// Un testo in piu' che lega il segreto ad Aurora (stessa utenza, ma un altro programma non lo apre per caso).
 #[cfg(windows)]
 const ENTROPY: &[u8] = b"Aurora eQSL";
@@ -180,6 +248,20 @@ mod tests {
         s.set("eqsl", "").unwrap();
         assert!(!s.has("eqsl"));
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_keyring_roundtrip_when_service_present() {
+        let s = LinuxKeyringSecrets;
+        if !s.available() {
+            return; // nessun servizio dei segreti in questa sessione: niente da provare
+        }
+        s.set("probe-aurora", "valore-di-prova").unwrap();
+        assert!(s.has("probe-aurora"));
+        assert_eq!(s.get("probe-aurora").as_deref(), Some("valore-di-prova"));
+        s.set("probe-aurora", "").unwrap();
+        assert!(!s.has("probe-aurora") && s.get("probe-aurora").is_none());
     }
 
     #[test]
