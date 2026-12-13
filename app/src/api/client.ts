@@ -9,6 +9,8 @@ import { parseControlValues, useControlValues } from '../state/controlValues';
 import { dxccQueryString, type DxccMatrix, type DxccQuery } from '../lib/dxccCard';
 import { inOrder } from '../lib/listenWhileOpen';
 import { sendUiSnapshot } from '../lib/uiDiagnostics';
+import { browserStorage } from '../lib/theme';
+import { restoreSession, saveToken } from '../lib/savedSession';
 
 const BASE = '/api/v1';
 
@@ -51,9 +53,14 @@ export async function getHealth(): Promise<Health> {
   return HealthSchema.parse(await (await request('/health')).json());
 }
 
-/** Il dispositivo e' associato? Solo un 401 vuol dire "no"; ogni altro errore e' un problema di rete. */
+/**
+ * Il dispositivo e' associato? Solo un 401 vuol dire "no"; ogni altro errore e' un problema di rete.
+ * Se il cookie manca ma c'e' la copia della chiave salvata dopo l'associazione, si chiede al PC di rimettere il cookie e si riprova.
+ */
 export async function checkSession(): Promise<boolean> {
-  const response = await fetch(`${BASE}/devices`, { credentials: 'include' });
+  const devices = () => fetch(`${BASE}/devices`, { credentials: 'include' });
+  let response = await devices();
+  if (response.status === 401 && (await restoreSession(browserStorage(), (u, i) => fetch(u, i), BASE))) response = await devices();
   if (response.status === 401) return false;
   if (!response.ok) throw new ApiError(response.status, 'error');
   return true;
@@ -76,7 +83,14 @@ export async function postQueueReply(decodeId: number): Promise<void> {
 }
 
 export async function finishPairing(code: string, deviceName: string): Promise<void> {
-  await request('/pair/finish', jsonInit({ code, device_name: deviceName }));
+  const response = await request('/pair/finish', jsonInit({ code, device_name: deviceName }));
+  // il PC manda anche la chiave nel corpo: se il telefono perde il cookie la si usa per rimetterlo (vedi lib/savedSession)
+  try {
+    const body: unknown = await response.json();
+    if (body && typeof body === 'object' && 'token' in body) saveToken(browserStorage(), body.token);
+  } catch {
+    // PC con una versione vecchia (204 senza corpo): resta solo il cookie
+  }
 }
 
 export async function getAutomation(): Promise<AutomationState> {
