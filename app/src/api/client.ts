@@ -1320,6 +1320,26 @@ export async function getAudioDevices(): Promise<AudioDevices> {
   return (await (await request('/audio/devices')).json()) as AudioDevices;
 }
 
+/** Lo stato della chiavetta RTL-SDR usata come ingresso (ricevitore SDR diretto). */
+export type SdrState = 'off' | 'opening' | 'connected' | 'no_device' | 'retrying' | 'failed';
+export type SdrBranch = 'direct_sampling' | 'hf_converter' | 'tuner';
+
+export interface SdrStatus {
+  state: SdrState;
+  device: string | null;
+  branch: SdrBranch | null;
+  /** Il motivo dell'errore, testo grezzo del motore. */
+  message: string | null;
+  dial_hz: number;
+  mode: string | null;
+  /** Le chiavette collegate adesso, come compaiono nell'elenco degli ingressi. */
+  devices: string[];
+}
+
+export async function getSdrStatus(): Promise<SdrStatus> {
+  return (await (await request('/sdr/status')).json()) as SdrStatus;
+}
+
 /** Apre i dispositivi nuovi, li applica e salva solo cio' che e' riuscito. */
 export async function putAudioSettings(change: Partial<Omit<AudioValues, 'save_mode' | 'save_keep_days'>> & { save_mode?: number; save_keep_days?: number }): Promise<AudioResult> {
   return (await (await request('/audio/settings', { ...jsonInit(change), method: 'PUT' })).json()) as AudioResult;

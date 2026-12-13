@@ -10,6 +10,7 @@ import { isWindowsOs, useEngineOs } from '../i18n/os';
 import { useAutosave } from './useAutosave';
 import { Actions, Field, Group, Message, Notes, Page } from './layout';
 import { coreText } from '../lib/coreText';
+import { SdrStatusLine } from './SdrStatusLine';
 
 const IN_CHANNELS = ['Mono', 'Left', 'Right'] as const;
 const OUT_CHANNELS = ['Mono', 'Left', 'Right', 'Both'] as const;
@@ -206,6 +207,8 @@ export function AudioDevicesPanel({ notes }: { notes?: ReactNode } = {}) {
         <Message kind={data.input_in_use ? 'note' : 'alert'}>{data.input_in_use ? t('aud.nowIn', { name: data.input_in_use }) : t('aud.nowInNone')}</Message>
         {/* il motivo vero per cui l'ingresso non si e' aperto, come lo da' il sistema: senza, restava solo «non attivo» */}
         {data.input_error ? <Message kind="alert">{t('aud.lastErr.in', { reason: coreText(data.input_error, t) })}</Message> : null}
+        {/* la chiavetta RTL-SDR: collegata (con il nome e il ramo usato), nessuna chiavetta, riprovo */}
+        <SdrStatusLine input={shown.input} />
       </Group>
 
       <Group title={t('aud.output')} span={1}>

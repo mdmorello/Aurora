@@ -2979,6 +2979,15 @@ aud.inUse,in use,in gebruik
 aud.nowIn,In use now: {name},Nu in gebruik: {name}
 aud.nowInNone,No input active: the waterfall and the decoder are stopped. Choose a device and press Apply.,Geen ingang actief: de waterval en de decoder staan stil. Kies een apparaat en druk op Toepassen.
 aud.lastErr.in,The input did not open: {reason},De ingang is niet geopend: {reason}
+aud.sdr.connected,RTL-SDR connected: {device} ({branch}),RTL-SDR verbonden: {device} ({branch})
+aud.sdr.opening,RTL-SDR: opening the dongle…,RTL-SDR: de dongle wordt geopend…
+aud.sdr.noDevice,"RTL-SDR: no dongle connected, retrying every 2 seconds","RTL-SDR: geen dongle aangesloten, nieuwe poging elke 2 seconden"
+aud.sdr.retrying,"RTL-SDR disconnected, retrying every 2 seconds: {reason}","RTL-SDR losgekoppeld, nieuwe poging elke 2 seconden: {reason}"
+aud.sdr.failed,RTL-SDR stopped by an error: choose the input again. {reason},RTL-SDR gestopt door een fout: kies de ingang opnieuw. {reason}
+aud.sdr.off,RTL-SDR: receiver off,RTL-SDR: ontvanger uit
+aud.sdr.branch.direct_sampling,direct sampling,directe sampling
+aud.sdr.branch.hf_converter,HF upconverter,HF-upconverter
+aud.sdr.branch.tuner,tuner,tuner
 aud.lastErr.out,The output did not open: {reason},De uitgang is niet geopend: {reason}
 aud.nowOut,Transmitting on: {name},Zenden op: {name}
 aud.nowOutNone,Transmission not active (no output opened at startup): the choice is saved and applies from the next start.,Zenden niet actief (bij het opstarten is geen uitgang geopend): de keuze wordt opgeslagen en geldt vanaf de volgende start.

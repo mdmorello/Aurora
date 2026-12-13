@@ -2979,6 +2979,15 @@ aud.inUse,in use,используется
 aud.nowIn,In use now: {name},Сейчас используется: {name}
 aud.nowInNone,No input active: the waterfall and the decoder are stopped. Choose a device and press Apply.,Вход не активен: водопад и декодер остановлены. Выберите устройство и нажмите «Применить».
 aud.lastErr.in,The input did not open: {reason},Вход не открылся: {reason}
+aud.sdr.connected,RTL-SDR connected: {device} ({branch}),RTL-SDR подключён: {device} ({branch})
+aud.sdr.opening,RTL-SDR: opening the dongle…,RTL-SDR: открываю донгл…
+aud.sdr.noDevice,"RTL-SDR: no dongle connected, retrying every 2 seconds","RTL-SDR: донгл не подключён, повтор каждые 2 секунды"
+aud.sdr.retrying,"RTL-SDR disconnected, retrying every 2 seconds: {reason}","RTL-SDR отключён, повтор каждые 2 секунды: {reason}"
+aud.sdr.failed,RTL-SDR stopped by an error: choose the input again. {reason},RTL-SDR остановлен из-за ошибки: выберите вход заново. {reason}
+aud.sdr.off,RTL-SDR: receiver off,RTL-SDR: приёмник выключен
+aud.sdr.branch.direct_sampling,direct sampling,прямая оцифровка
+aud.sdr.branch.hf_converter,HF upconverter,КВ-конвертер
+aud.sdr.branch.tuner,tuner,тюнер
 aud.lastErr.out,The output did not open: {reason},Выход не открылся: {reason}
 aud.nowOut,Transmitting on: {name},Передача через: {name}
 aud.nowOutNone,Transmission not active (no output opened at startup): the choice is saved and applies from the next start.,Передача не активна (при запуске выход не открылся): выбор сохранён и применится при следующем запуске.
