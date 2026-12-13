@@ -660,7 +660,7 @@ export function SdrModesPage() {
 export function SdrAudioPage() {
   const sdr = useSdr();
   const { t, status, set, errors } = sdr;
-  const devices = useQuery({ queryKey: ['audio-devices'], queryFn: getAudioDevices, retry: false, staleTime: 5_000 });
+  const devices = useQuery({ queryKey: ['audio-devices'], queryFn: getAudioDevices, retry: false, staleTime: 300_000 });
   return (
     <SdrPage sdr={sdr}>
       {(s) => {

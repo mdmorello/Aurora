@@ -14,6 +14,7 @@ use std::{
         atomic::{AtomicU32, AtomicU8, Ordering},
         Arc, Mutex, MutexGuard,
     },
+    time::{Duration, Instant},
 };
 
 use audio_spectrum::InputChannel;
@@ -25,6 +26,10 @@ use remote_api::{
 };
 use tokio::sync::broadcast;
 use tx_native::{AudioSink, OutputChannel, SinkSwitch, SwitchOutcome, SwitchableSink};
+
+/// Quanto a lungo gli elenchi dei dispositivi restano in cache in `devices()`
+/// (vedi la nota sul campo `devices_cache`).
+const DEVICES_CACHE_TTL: Duration = Duration::from_secs(300);
 
 /// Un ingresso aperto: chiuderlo (lasciarlo cadere) ferma la cattura.
 pub trait InputStream: Send {
@@ -374,6 +379,14 @@ pub struct AudioManager {
     in_error: Arc<Mutex<Option<String>>>,
     out_error: Arc<Mutex<Option<String>>>,
     state: Mutex<State>,
+    /// Elenchi dei dispositivi enumerati, messi in cache: su Linux CPAL
+    /// (backend PulseAudio) ogni enumerazione apre una nuova connessione al
+    /// server audio che non viene mai chiusa davvero (leak lato server:
+    /// dopo un'ora PipeWire rifiuta i client con «too many client
+    /// application connections» e i descrittori si accumulano anche sul bus
+    /// di sessione). Enumerare una volta ogni tanto basta: le schede non
+    /// cambiano da sole, e l'apertura dell'ingresso resta il giudice vero.
+    devices_cache: Mutex<Option<(Instant, Vec<AudioDevice>, Vec<AudioDevice>)>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -420,6 +433,7 @@ impl AudioManager {
             in_error: Arc::new(Mutex::new(None)),
             out_error: Arc::new(Mutex::new(None)),
             state: Mutex::new(State { input: None, in_cur: Current::default(), in_channel, switch: None, out_cur: Current::default(), out_channel, out_pending: None }),
+            devices_cache: Mutex::new(None),
         })
     }
 
@@ -754,7 +768,24 @@ fn check_writable(dir: &std::path::Path) -> std::io::Result<()> {
 
 impl AudioControl for AudioManager {
     fn devices(&self) -> AudioDevices {
-        let (inputs, outputs) = (self.backend.input_devices(), self.backend.output_devices());
+        // Elenchi in cache (5 min): enumerare via CPAL/PulseAudio a ogni
+        // richiesta perde connessioni lato server (vedi nota su
+        // `devices_cache`); i campi dinamici (in uso, errori) si rileggono
+        // sempre dallo stato qui sotto.
+        let (inputs, outputs) = {
+            let hit = lock(&self.devices_cache)
+                .as_ref()
+                .filter(|(at, _, _)| at.elapsed() < DEVICES_CACHE_TTL)
+                .map(|(_, inputs, outputs)| (inputs.clone(), outputs.clone()));
+            match hit {
+                Some(pair) => pair,
+                None => {
+                    let pair = (self.backend.input_devices(), self.backend.output_devices());
+                    *lock(&self.devices_cache) = Some((Instant::now(), pair.0.clone(), pair.1.clone()));
+                    pair
+                }
+            }
+        };
         let mut st = lock(&self.state);
         self.promote_pending(&mut st);
         AudioDevices {
@@ -770,6 +801,7 @@ impl AudioControl for AudioManager {
     }
 
     fn apply(&self, wanted: &AudioValues) -> AudioOutcome {
+        *lock(&self.devices_cache) = None;
         let mut st = lock(&self.state);
         let input = self.apply_input(&mut st, wanted);
         let output = self.apply_output(&mut st, wanted);
@@ -785,6 +817,20 @@ mod tests {
         collections::BTreeSet,
         sync::atomic::{AtomicBool, AtomicUsize},
     };
+
+    #[test]
+    fn device_lists_are_cached_until_settings_apply() {
+        // Enumerare i dispositivi via CPAL/PulseAudio perde connessioni lato
+        // server: la seconda richiesta deve venire dalla cache, e solo
+        // l'applicazione delle impostazioni la invalida.
+        let r = rig("cache", values("", ""), None, None, &[]);
+        let _ = r.manager.devices();
+        let _ = r.manager.devices();
+        assert_eq!(r.backend.enum_calls.load(Ordering::SeqCst), 2, "la seconda lista viene dalla cache");
+        let _ = r.manager.apply(&values("", ""));
+        let _ = r.manager.devices();
+        assert_eq!(r.backend.enum_calls.load(Ordering::SeqCst), 4, "dopo apply si enumera di nuovo");
+    }
 
     #[test]
     fn the_audio_of_the_cat_is_not_a_windows_device() {
@@ -850,6 +896,7 @@ mod tests {
         broken: Mutex<BTreeSet<String>>,
         opened: Mutex<Vec<String>>,
         playing: Arc<AtomicBool>,
+        enum_calls: Arc<AtomicUsize>,
     }
 
     impl FakeBackend {
@@ -864,9 +911,11 @@ mod tests {
 
     impl Backend for FakeBackend {
         fn input_devices(&self) -> Vec<AudioDevice> {
+            self.enum_calls.fetch_add(1, Ordering::SeqCst);
             vec![AudioDevice { name: "Microfono USB".into(), channels: 2, is_default: true }]
         }
         fn output_devices(&self) -> Vec<AudioDevice> {
+            self.enum_calls.fetch_add(1, Ordering::SeqCst);
             vec![AudioDevice { name: "Altoparlanti USB".into(), channels: 2, is_default: true }]
         }
         fn open_input(&self, hint: Option<&str>, _: Arc<AtomicU8>, _: audio_spectrum::queue::AudioSender) -> Result<Box<dyn InputStream>, String> {

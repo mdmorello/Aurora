@@ -3841,16 +3841,23 @@ pub async fn run(
                 std::thread::spawn(move || {
                     let _runtime = runtime.enter();
                     let mut missing = !m.has_input();
+                    // Mentre l'ingresso manca, ogni tentativo enumera i dispositivi
+                    // via CPAL/PulseAudio e perde connessioni lato server: si
+                    // raddoppia l'attesa fino a 60 s (con l'ingresso aperto il
+                    // controllo resta ogni 5 s per accorgersi subito della perdita).
+                    let mut delay = std::time::Duration::from_secs(5);
                     loop {
-                        std::thread::sleep(std::time::Duration::from_secs(5));
+                        std::thread::sleep(delay);
                         if m.retry_input() {
                             if missing {
                                 tracing::info!("ingresso audio trovato: la ricezione riparte");
                                 missing = false;
                             }
+                            delay = std::time::Duration::from_secs(5);
                         } else {
                             missing = true;
                             aurora_core::notice::notice("audio_missing", "");
+                            delay = std::cmp::min(delay * 2, std::time::Duration::from_secs(60));
                         }
                     }
                 });

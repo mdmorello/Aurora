@@ -18,7 +18,9 @@ export function isInputChosen(d: AudioDevices, name: string): boolean {
 export function useAudioInputMenu(): MenuItem {
   const t = useT();
   const client = useQueryClient();
-  const devices = useQuery({ queryKey: ['audio-devices'], queryFn: getAudioDevices, retry: false, staleTime: 5_000 });
+  // staleTime lungo: enumerare i dispositivi a ogni focus riapre connessioni
+  // PulseAudio che il backend CPAL non chiude (leak lato server su Linux).
+  const devices = useQuery({ queryKey: ['audio-devices'], queryFn: getAudioDevices, retry: false, staleTime: 300_000 });
   const d = devices.data;
   const pick = (name: string) => {
     void putAudioSettings({ input: name })
