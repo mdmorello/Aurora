@@ -16,8 +16,11 @@ pub mod worker;
 
 /// Il campione IQ complesso usato da sorgenti e catena.
 pub use num_complex::Complex32;
-pub use dsp::{AUDIO_RATE, AgcMode, ChainConfig, Mode, Passband, RxChain};
+pub use dsp::{AUDIO_RATE, AgcMode, ChainConfig, Mode, Passband, RxChain, WIDE_RATE, wide_fm_supported};
+
+/// Il pilota della chiavetta usato (nome e versione), per lo stato e i rapporti.
+pub const DRIVER: &str = "rtlsdr-nusb 0.3.1";
 pub use source::{
-    DeviceEntry, DeviceSelector, Gain, IqSource, SdrError, SourceFactory, SourceInfo, Tuning,
+    DeviceEntry, DeviceSelector, DirectMode, Gain, IqSource, SdrError, SourceFactory, SourceInfo, Tuning,
 };
 pub use worker::{AudioSink, CLIP_AT, RxCommand, RxConfig, RxHandle, RxStats, RxStatus, StatusSink, iq_level, start};

@@ -184,6 +184,7 @@ fn mode_name(m: Mode) -> &'static str {
         Mode::Lsb => "lsb",
         Mode::Am => "am",
         Mode::Fm => "fm",
+        Mode::Wfm => "wfm",
     }
 }
 
@@ -225,6 +226,8 @@ fn apply_rx_status(st: &mut SdrStatus, s: &RxStatus) {
             st.branch = None;
             st.message = None;
         }
+        // un avviso non cambia lo stato: lo tiene l'elenco degli ultimi errori
+        RxStatus::Warning(_) => {}
     }
 }
 
@@ -585,7 +588,7 @@ impl SdrManager {
     /// Apre la chiavetta per circa un secondo e ne misura i campioni; l'errore se non si apre.
     fn probe(&self, settings: &SdrSettings) -> Result<Probe, SdrError> {
         let (cfg, _) = self.config_for(settings);
-        let tuning = sdr_rtl::Tuning { center_hz: (cfg.dial_hz as i64 + i64::from(cfg.offset_hz)).max(1) as u64, sample_rate: cfg.sample_rate, gain: cfg.gain, ppm: cfg.ppm, bias_tee: cfg.bias_tee };
+        let tuning = sdr_rtl::Tuning { center_hz: (cfg.dial_hz as i64 + i64::from(cfg.offset_hz)).max(1) as u64, sample_rate: cfg.sample_rate, gain: cfg.gain, ppm: cfg.ppm, bias_tee: cfg.bias_tee, direct: cfg.direct };
         let mut factory = (self.factory)(settings);
         let mut source = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| factory.open(&tuning))) {
             Ok(r) => r?,

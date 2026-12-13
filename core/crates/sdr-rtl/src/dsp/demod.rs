@@ -4,7 +4,10 @@
 //!   si riporta al suo posto e si prende la parte reale. E' lo stesso schema dei ricevitori SDR piu' diffusi; senza il filtro
 //!   le due bande laterali si sommerebbero nell'audio.
 //! - AM: inviluppo (modulo) dopo il filtro di canale, poi si toglie la continua.
-//! - FM stretta: filtro di canale, discriminatore di fase (angolo tra campioni successivi).
+//! - FM stretta: filtro di canale, discriminatore di fase (angolo tra campioni successivi), de-enfasi facoltativa.
+//! - FM larga (radiodiffusione): non passa da qui, la catena la demodula a 240 kHz ([`super::chain`]); qui vale come FM stretta.
+//!
+//! Il demodulatore misura anche la potenza del canale (prima della demodulazione) di ogni blocco: serve allo squelch.
 
 use num_complex::Complex32;
 
@@ -19,6 +22,41 @@ pub enum Mode {
     Am,
     /// FM a banda stretta (deviazione 5 kHz, canali da 12,5 kHz).
     Fm,
+    /// FM larga (radiodiffusione, deviazione 75 kHz): la catena la riceve a 240 kHz.
+    Wfm,
+}
+
+/// De-enfasi dell'FM: un polo solo, costante di tempo in microsecondi (50 in Europa, 75 nelle Americhe; 0 = spenta).
+#[derive(Clone, Copy, Debug)]
+pub struct Deemphasis {
+    alpha: f32,
+    y: f32,
+}
+
+impl Deemphasis {
+    pub fn new(tau_us: f32, rate: f64) -> Self {
+        let alpha = if tau_us > 0.0 && tau_us.is_finite() {
+            (1.0 - (-1.0 / (f64::from(tau_us) * 1e-6 * rate)).exp()) as f32
+        } else {
+            1.0
+        };
+        Deemphasis { alpha, y: 0.0 }
+    }
+
+    /// Vero se lascia passare tutto (spenta).
+    pub fn is_off(&self) -> bool {
+        self.alpha >= 1.0
+    }
+
+    pub fn process(&mut self, buf: &mut [f32]) {
+        if self.is_off() {
+            return;
+        }
+        for x in buf.iter_mut() {
+            self.y += self.alpha * (*x - self.y);
+            *x = self.y;
+        }
+    }
 }
 
 /// Larghezza della banda audio (Hz) per USB/LSB: da `low_hz` a `high_hz` sopra (USB) o sotto (LSB) la portante.
@@ -77,6 +115,10 @@ pub struct Demodulator {
     /// FM: campione precedente; AM: media per togliere la continua.
     prev: Complex32,
     dc: f32,
+    deemph_us: f32,
+    deemph: Deemphasis,
+    /// Potenza media del canale nell'ultimo blocco (prima della demodulazione).
+    power: f32,
 }
 
 impl Demodulator {
@@ -92,6 +134,9 @@ impl Demodulator {
             filtered: Vec::new(),
             prev: Complex32::new(1.0, 0.0),
             dc: 0.0,
+            deemph_us: 0.0,
+            deemph: Deemphasis::new(0.0, rate),
+            power: 0.0,
         };
         d.rebuild();
         d
@@ -112,6 +157,19 @@ impl Demodulator {
         }
     }
 
+    /// La de-enfasi dell'FM (microsecondi, 0 = spenta).
+    pub fn set_deemphasis(&mut self, tau_us: f32) {
+        if tau_us != self.deemph_us {
+            self.deemph_us = tau_us;
+            self.deemph = Deemphasis::new(tau_us, self.rate);
+        }
+    }
+
+    /// Potenza media del canale (0-1) nell'ultimo blocco demodulato.
+    pub fn channel_power(&self) -> f32 {
+        self.power
+    }
+
     pub fn set_passband(&mut self, passband: Passband) {
         let p = passband.sanitized();
         if p != self.passband {
@@ -130,7 +188,7 @@ impl Demodulator {
                 (c, f64::from(p.high_hz - p.low_hz) / 2.0, SSB_TRANSITION_HZ)
             }
             Mode::Am => (0.0, AM_AUDIO_HZ, 1_000.0),
-            Mode::Fm => (0.0, FM_CHANNEL_HZ, 2_000.0),
+            Mode::Fm | Mode::Wfm => (0.0, FM_CHANNEL_HZ, 2_000.0),
         };
         let taps = kaiser_lowpass(self.rate, half, half + transition, SSB_ATTEN_DB);
         self.filter = FirDecimator::new(&taps, 1);
@@ -138,6 +196,15 @@ impl Demodulator {
         self.shift_out = Nco::new(center, self.rate);
         self.prev = Complex32::new(1.0, 0.0);
         self.dc = 0.0;
+        self.deemph = Deemphasis::new(self.deemph_us, self.rate);
+    }
+
+    fn measure(&mut self) {
+        if self.filtered.is_empty() {
+            return;
+        }
+        let p: f32 = self.filtered.iter().map(|y| y.norm_sqr()).sum();
+        self.power = p / self.filtered.len() as f32;
     }
 
     /// Demodula `input` (alla frequenza `rate`, portante a 0 Hz) e aggiunge l'audio in fondo a `out`.
@@ -148,6 +215,7 @@ impl Demodulator {
             Mode::Usb | Mode::Lsb => {
                 self.shift_in.mix(input, &mut self.scratch);
                 self.filter.process(&self.scratch, &mut self.filtered);
+                self.measure();
                 out.reserve(self.filtered.len());
                 for &y in &self.filtered {
                     let p = self.shift_out.next_value();
@@ -156,6 +224,7 @@ impl Demodulator {
             }
             Mode::Am => {
                 self.filter.process(input, &mut self.filtered);
+                self.measure();
                 // continua tolta con una media lenta (circa 20 ms)
                 let k = (1.0 - (-1.0 / (0.02 * self.rate)).exp()) as f32;
                 for &y in &self.filtered {
@@ -164,14 +233,17 @@ impl Demodulator {
                     out.push(m - self.dc);
                 }
             }
-            Mode::Fm => {
+            Mode::Fm | Mode::Wfm => {
                 self.filter.process(input, &mut self.filtered);
+                self.measure();
                 let scale = (self.rate / (2.0 * std::f64::consts::PI * FM_DEVIATION_HZ)) as f32;
+                let start = out.len();
                 for &y in &self.filtered {
                     let d = (y * self.prev.conj()).arg();
                     self.prev = y;
                     out.push(d * scale);
                 }
+                self.deemph.process(&mut out[start..]);
             }
         }
     }

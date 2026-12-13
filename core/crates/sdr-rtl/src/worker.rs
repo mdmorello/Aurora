@@ -8,12 +8,12 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use num_complex::Complex32;
 
 use crate::dsp::{AUDIO_RATE, AgcMode, ChainConfig, Mode, Passband, RxChain};
-use crate::source::{Gain, IqSource, SdrError, SourceFactory, SourceInfo, Tuning};
+use crate::source::{DirectMode, Gain, IqSource, SdrError, SourceFactory, SourceInfo, Tuning};
 
 /// Riceve l'audio demodulato: campioni mono e la loro frequenza (sempre 48000). Stessa forma del ricevitore TCI di Aurora.
 pub type AudioSink = Arc<dyn Fn(&[f32], u32) + Send + Sync>;
@@ -37,6 +37,8 @@ pub enum RxStatus {
     /// Il thread si e' fermato per un errore interno.
     Failed(String),
     Stopped,
+    /// Un avviso che non ferma la ricezione (un valore rifiutato dal pilota, l'FM larga non possibile...): lo stato non cambia.
+    Warning(String),
 }
 
 /// Impostazioni del ricevitore.
@@ -53,6 +55,12 @@ pub struct RxConfig {
     pub mode: Mode,
     pub passband: Passband,
     pub agc: AgcMode,
+    /// Campionamento diretto (onde corte).
+    pub direct: DirectMode,
+    /// De-enfasi dell'FM in microsecondi (0 = spenta).
+    pub deemphasis_us: f32,
+    /// Squelch: soglia della potenza del canale in dBFS (`None` = spento).
+    pub squelch_db: Option<f32>,
     /// Campioni IQ per lettura (16384 a 2,4 Msps = circa 7 ms).
     pub block_samples: usize,
 }
@@ -69,6 +77,9 @@ impl Default for RxConfig {
             mode: Mode::Usb,
             passband: Passband::DIGITAL,
             agc: AgcMode::default(),
+            direct: DirectMode::Auto,
+            deemphasis_us: 0.0,
+            squelch_db: None,
             block_samples: 16_384,
         }
     }
@@ -82,6 +93,7 @@ impl RxConfig {
             gain: self.gain,
             ppm: self.ppm,
             bias_tee: self.bias_tee,
+            direct: self.direct,
         }
     }
 
@@ -109,6 +121,10 @@ pub struct RxStats {
     level_dbfs: AtomicU32,
     /// Parte dei campioni dell'ultimo blocco al limite del convertitore (bit di un `f32`, 0-1).
     clipped: AtomicU32,
+    /// Parte del tempo passata a elaborare (catena DSP) rispetto alla durata dei campioni, media mobile (bit di un `f32`, 0-1).
+    load: AtomicU32,
+    /// Blocchi persi secondo il pilota (dati USB non consegnati).
+    dropped: AtomicU64,
 }
 
 impl RxStats {
@@ -123,6 +139,35 @@ impl RxStats {
             return None;
         }
         Some((f32::from_bits(self.level_dbfs.load(Ordering::Relaxed)), f32::from_bits(self.clipped.load(Ordering::Relaxed))))
+    }
+
+    /// Parte di un core usata dalla catena DSP (0-1, media degli ultimi blocchi); `None` prima del primo blocco.
+    pub fn load(&self) -> Option<f32> {
+        if self.samples() == 0 {
+            return None;
+        }
+        Some(f32::from_bits(self.load.load(Ordering::Relaxed)))
+    }
+
+    /// Blocchi persi secondo il pilota.
+    pub fn dropped(&self) -> u64 {
+        self.dropped.load(Ordering::Relaxed)
+    }
+
+    /// Registra il tempo di elaborazione di un blocco lungo `block_s` secondi di campioni.
+    pub fn record_load(&self, busy: Duration, block_s: f64) {
+        if block_s <= 0.0 {
+            return;
+        }
+        let now = (busy.as_secs_f64() / block_s).min(1.0) as f32;
+        let old = f32::from_bits(self.load.load(Ordering::Relaxed));
+        // media mobile su circa 50 blocchi (un terzo di secondo a 2,4 Msps)
+        let next = if old == 0.0 { now } else { old + 0.02 * (now - old) };
+        self.load.store(next.to_bits(), Ordering::Relaxed);
+    }
+
+    pub fn set_dropped(&self, n: u64) {
+        self.dropped.store(n, Ordering::Relaxed);
     }
 
     /// Registra un blocco letto.
@@ -168,6 +213,10 @@ pub enum RxCommand {
     Gain(Gain),
     Ppm(i32),
     BiasTee(bool),
+    /// Squelch: soglia in dBFS o spento.
+    Squelch(Option<f32>),
+    /// De-enfasi dell'FM in microsecondi.
+    Deemphasis(f32),
 }
 
 /// Il ricevitore in corsa; si ferma con `stop` o quando viene lasciato cadere.
@@ -289,7 +338,18 @@ fn apply(
         }
         RxCommand::Mode(m) => {
             config.mode = m;
-            chain.set_mode(m);
+            if !chain.set_mode(m) {
+                config.mode = Mode::Fm;
+                return Err(SdrError::Unsupported("FM larga con questa frequenza di campionamento o questo spostamento: resta l'FM stretta".into()));
+            }
+        }
+        RxCommand::Squelch(level) => {
+            config.squelch_db = level;
+            chain.set_squelch(level);
+        }
+        RxCommand::Deemphasis(us) => {
+            config.deemphasis_us = us;
+            chain.set_deemphasis(us);
         }
         RxCommand::Passband(p) => {
             config.passband = p;
@@ -337,13 +397,18 @@ fn run(
             return;
         }
     };
+    chain.set_deemphasis(config.deemphasis_us);
+    chain.set_squelch(config.squelch_db);
+    let rate = f64::from(config.sample_rate.max(1));
     let mut buf = vec![Complex32::new(0.0, 0.0); config.block_samples.max(256)];
     let mut out: Vec<f32> = Vec::with_capacity(buf.len() / 40 + 16);
     let mut last_error: Option<SdrError> = None;
     while !stop.load(Ordering::SeqCst) {
         // i comandi arrivati mentre la chiavetta manca valgono per la prossima apertura
         while let Ok(cmd) = commands.try_recv() {
-            let _ = apply(cmd, &mut config, &mut chain, None);
+            if let Err(e) = apply(cmd, &mut config, &mut chain, None) {
+                status(&RxStatus::Warning(e.to_string()));
+            }
         }
         status(&RxStatus::Opening);
         let mut source = match factory.open(&config.tuning()) {
@@ -390,6 +455,7 @@ fn run(
                     // un valore rifiutato non stacca la chiavetta: lo si dice e si va avanti
                     SdrError::InvalidConfig(_) | SdrError::Unsupported(_) => {
                         tracing::warn!("ricevitore SDR: {e}");
+                        status(&RxStatus::Warning(e.to_string()));
                     }
                     other => break Some(other),
                 }
@@ -397,9 +463,12 @@ fn run(
             match source.read(&mut buf, READ_TIMEOUT) {
                 Ok(0) => {}
                 Ok(n) => {
+                    let t0 = Instant::now();
                     stats.record(&buf[..n]);
                     out.clear();
                     chain.process(&buf[..n], &mut out);
+                    stats.record_load(t0.elapsed(), n as f64 / rate);
+                    stats.set_dropped(source.dropped());
                     if !out.is_empty() {
                         audio(&out, AUDIO_RATE);
                     }

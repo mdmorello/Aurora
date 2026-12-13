@@ -17,7 +17,7 @@ use rtlsdr_nusb::{
 };
 
 use crate::source::{
-    DeviceEntry, DeviceSelector, Gain, IqSource, SdrError, SourceFactory, SourceInfo, Tuning,
+    DeviceEntry, DeviceSelector, DirectMode, Gain, IqSource, SdrError, SourceFactory, SourceInfo, Tuning,
 };
 
 /// Sotto questa frequenza (Hz) la V3 usa il campionamento diretto e la V4 il convertitore HF.
@@ -74,6 +74,8 @@ pub struct RtlSource {
     tuner: TunerKind,
     center_hz: u64,
     sample_rate: u32,
+    /// Il campionamento diretto chiesto al pilota (`Off` = solo sintonizzatore).
+    direct: DirectSampling,
 }
 
 impl RtlSource {
@@ -98,6 +100,7 @@ impl RtlSource {
             tuner: info.tuner,
             center_hz: 100_000_000,
             sample_rate: tuning.sample_rate,
+            direct: direct_sampling_policy(info.rtl_sdr_blog_v4, tuning.direct),
         };
         src.device
             .set_correction_ppm(tuning.ppm)
@@ -110,7 +113,7 @@ impl RtlSource {
         // a 100 MHz il cambio di ramo e' sempre valido; da qui in poi il pilota passa da solo tra sintonizzatore e
         // campionamento diretto (V3) secondo la frequenza
         src.device
-            .set_direct_sampling(direct_sampling_policy(src.v4))
+            .set_direct_sampling(direct_sampling_policy(src.v4, tuning.direct))
             .wait()
             .map_err(map_err)?;
         src.set_center(tuning.center_hz)?;
@@ -121,12 +124,16 @@ impl RtlSource {
     }
 }
 
-/// V4: campionamento diretto spento (ha il convertitore HF); V3 e compatibili: ramo Q, usato dal pilota solo sotto i 28,8 MHz.
-pub fn direct_sampling_policy(v4: bool) -> DirectSampling {
+/// Il campionamento diretto da chiedere al pilota. V4: sempre spento (ha il convertitore HF e il pilota lo usa da solo; un ramo forzato
+/// lo scavalcherebbe). V3 e compatibili: di base il ramo Q, usato dal pilota solo sotto i 28,8 MHz; oppure quello scelto (I, Q, mai).
+pub fn direct_sampling_policy(v4: bool, wanted: DirectMode) -> DirectSampling {
     if v4 {
-        DirectSampling::Off
-    } else {
-        DirectSampling::Q
+        return DirectSampling::Off;
+    }
+    match wanted {
+        DirectMode::Auto | DirectMode::Q => DirectSampling::Q,
+        DirectMode::I => DirectSampling::I,
+        DirectMode::Off => DirectSampling::Off,
     }
 }
 
@@ -146,7 +153,7 @@ impl IqSource for RtlSource {
         let hf = self.center_hz < HF_LIMIT_HZ;
         SourceInfo {
             name: format!("{model} ({tuner})"),
-            direct_sampling: hf && !self.v4,
+            direct_sampling: hf && !self.v4 && self.direct != DirectSampling::Off,
             hf_upconverter: hf && self.v4,
         }
     }
@@ -183,6 +190,10 @@ impl IqSource for RtlSource {
 
     fn set_bias_tee(&mut self, on: bool) -> Result<(), SdrError> {
         self.device.set_bias_tee(on).wait().map_err(map_err)
+    }
+
+    fn dropped(&self) -> u64 {
+        self.stream.as_ref().map_or(0, |s| s.stats().buffers_dropped)
     }
 
     fn close(mut self: Box<Self>) {

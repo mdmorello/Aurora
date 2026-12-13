@@ -493,3 +493,72 @@ fn panic_del_pilota_ferma_solo_il_thread() {
     let v = statuses.lock().map(|v| v.clone()).unwrap_or_default();
     assert!(matches!(v.last(), Some(RxStatus::Failed(_))), "{v:?}");
 }
+
+/// Una FM con modulante sinusoidale (deviazione `dev_hz`, nota `tone_hz`) come traccia di fase a 240 kHz.
+fn fm_track(dev_hz: f64, tone_hz: f64, seconds: f64) -> SynthSignal {
+    let track_rate = 240_000.0;
+    let n = (seconds * track_rate) as usize;
+    let beta = dev_hz / tone_hz;
+    let phase: Vec<f64> = (0..n).map(|k| beta * (2.0 * std::f64::consts::PI * tone_hz * k as f64 / track_rate).sin()).collect();
+    SynthSignal::Track { rf_hz: DIAL as f64, start_s: 0.0, track_rate, phase, amplitude: vec![0.1f32; n] }
+}
+
+#[test]
+fn fm_larga_restituisce_la_modulante_a_piena_deviazione() {
+    // radiodiffusione: 60 kHz di deviazione, nota a 1 kHz; con l'FM stretta il canale da +-7 kHz la taglierebbe
+    let mut src = SynthSource::new(RATE, CENTER).with_signal(fm_track(60_000.0, 1_000.0, 0.5));
+    let mut c = chain(Mode::Wfm);
+    let out = run(&mut src, &mut c, 0.45, 16_384);
+    let tail = &out[4_800..];
+    let f = dominant(tail);
+    assert!((f - 1_000.0).abs() < 1.0, "FM larga: {f} Hz");
+    // 60 kHz su 75 kHz di riferimento = 0.8 di picco (de-enfasi spenta)
+    let peak = tail.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+    assert!((peak - 0.8).abs() < 0.06, "FM larga: picco {peak}");
+    // a 3,2 Msps (non multiplo di 240 kHz) l'FM larga non si puo': la catena lo dice
+    let bad = ChainConfig { input_rate: 3_072_000, carrier_offset_hz: -50_000.0, mode: Mode::Wfm, passband: Passband::DIGITAL, agc: AgcMode::Off { gain_db: 0.0 } };
+    assert!(RxChain::new(bad).is_err());
+    // cambiando modo a caldo senza i requisiti resta l'FM stretta
+    let mut narrow = RxChain::new(ChainConfig { mode: Mode::Usb, ..bad }).unwrap();
+    assert!(!narrow.set_mode(Mode::Wfm));
+    assert_eq!(narrow.config().mode, Mode::Fm);
+    assert!(sdr_rtl::wide_fm_supported(960_000) && sdr_rtl::wide_fm_supported(2_880_000) && !sdr_rtl::wide_fm_supported(3_072_000));
+}
+
+#[test]
+fn la_de_enfasi_abbassa_gli_acuti() {
+    // stessa deviazione a 300 Hz e a 6 kHz: con 50 us la nota alta esce molto piu' bassa di quella bassa
+    let peak_of = |tone: f64, us: f32| {
+        let mut src = SynthSource::new(RATE, CENTER).with_signal(fm_track(40_000.0, tone, 0.5));
+        let mut c = chain(Mode::Wfm);
+        c.set_deemphasis(us);
+        let out = run(&mut src, &mut c, 0.45, 16_384);
+        out[9_600..].iter().fold(0.0f32, |m, v| m.max(v.abs()))
+    };
+    let (low, high) = (peak_of(300.0, 50.0), peak_of(6_000.0, 50.0));
+    // 50 us: polo a 3,18 kHz; a 6 kHz circa -6,6 dB rispetto a 300 Hz
+    let db = 20.0 * (high / low).log10();
+    assert!((-8.0..-5.0).contains(&db), "de-enfasi: {db} dB");
+    let flat = 20.0 * (peak_of(6_000.0, 0.0) / peak_of(300.0, 0.0)).log10();
+    assert!(flat.abs() < 1.0, "senza de-enfasi: {flat} dB");
+}
+
+#[test]
+fn lo_squelch_chiude_il_rumore_e_apre_sul_segnale() {
+    // solo rumore debole: con la soglia sopra il rumore l'audio tace
+    let mut noise = SynthSource::new(RATE, CENTER).with_noise(0.001, 5);
+    let mut c = chain(Mode::Usb);
+    c.set_squelch(Some(-40.0));
+    let out = run(&mut noise, &mut c, 0.3, 16_384);
+    assert!(out[4_800..].iter().all(|v| v.abs() < 1e-6), "squelch chiuso sul rumore");
+    assert!(c.channel_dbfs() < -40.0, "rumore {} dBFS", c.channel_dbfs());
+    // un tono forte nel canale apre
+    let mut tone = SynthSource::new(RATE, CENTER).with_signal(SynthSignal::Tone { rf_hz: DIAL as f64 + 1_000.0, amplitude: 0.1 }).with_noise(0.001, 5);
+    let out = run(&mut tone, &mut c, 0.3, 16_384);
+    let peak = out[4_800..].iter().fold(0.0f32, |m, v| m.max(v.abs()));
+    assert!(peak > 0.05, "squelch aperto: picco {peak}");
+    // spento: il rumore passa
+    c.set_squelch(None);
+    let out = run(&mut noise, &mut c, 0.3, 16_384);
+    assert!(out[4_800..].iter().any(|v| v.abs() > 1e-6));
+}

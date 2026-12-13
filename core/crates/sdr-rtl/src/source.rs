@@ -51,6 +51,20 @@ pub enum Gain {
     Manual(f32),
 }
 
+/// Campionamento diretto (onde corte sulle chiavette senza convertitore HF).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DirectMode {
+    /// Come conviene: V3 e compatibili sul ramo Q sotto i 28,8 MHz, V4 mai (ha il convertitore HF).
+    #[default]
+    Auto,
+    /// Sempre il ramo I sotto i 28,8 MHz (chiavette modificate o cablate sull'ingresso I).
+    I,
+    /// Sempre il ramo Q sotto i 28,8 MHz.
+    Q,
+    /// Mai: solo il sintonizzatore (sotto circa 24 MHz una V3 allora non riceve).
+    Off,
+}
+
 /// Le impostazioni dell'hardware.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tuning {
@@ -62,6 +76,7 @@ pub struct Tuning {
     pub ppm: i32,
     /// Alimentazione sul connettore d'antenna (per preamplificatori e convertitori).
     pub bias_tee: bool,
+    pub direct: DirectMode,
 }
 
 impl Default for Tuning {
@@ -72,6 +87,7 @@ impl Default for Tuning {
             gain: Gain::Auto,
             ppm: 0,
             bias_tee: false,
+            direct: DirectMode::Auto,
         }
     }
 }
@@ -115,6 +131,10 @@ pub trait IqSource: Send {
     fn set_gain(&mut self, gain: Gain) -> Result<(), SdrError>;
     fn set_ppm(&mut self, ppm: i32) -> Result<(), SdrError>;
     fn set_bias_tee(&mut self, on: bool) -> Result<(), SdrError>;
+    /// Blocchi di campioni persi finora (dati arrivati dall'USB ma non consegnati); 0 se la sorgente non lo sa.
+    fn dropped(&self) -> u64 {
+        0
+    }
     /// Chiude la sorgente lasciando l'hardware in ordine (bias-T spento).
     fn close(self: Box<Self>) {}
 }
