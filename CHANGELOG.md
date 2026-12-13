@@ -8,6 +8,7 @@
 
 ### Corretto
 
+- Display della radio con Cat4OM (#196, Roberto): negli stili con il secondo VFO (FT-2000 e simili) il VFO B restava vuoto perche' con Cat4OM non veniva letto. Ora frequenza e modo del VFO B arrivano dallo stato che Cat4OM pubblica per ogni VFO (quello di nome «B»). Con prova automatica; non provato con una radio vera.
 - WSPR: nelle righe «NOMINATIVO LOCATORE POTENZA» (es. «N8VIM FN42 37») il locatore veniva preso per il nominativo di chi trasmette: il paese risultava sbagliato (FN42 dava Francia invece di Stati Uniti) e anche il confronto con la lista dei desiderati. Ora chi trasmette e' il primo nominativo, il locatore resta il locatore (segnalato da F5DQK, pagina 12 del suo PDF). Con prova automatica.
 - Telefono: Aurora chiedeva spesso una nuova associazione anche con lo stesso indirizzo del PC, perche' il browser del telefono a volte perde il cookie. Ora dopo l'associazione il telefono tiene anche una copia della chiave e, se il cookie manca, il PC lo rimette da solo (finche' il dispositivo non viene tolto da «Dispositivi associati»). Vale per le associazioni fatte da questa versione in poi. Non provato con un telefono vero.
 - Menu in alto: la voce scelta (FT8 · FT4 · WSPR, VHF, Digimodi...) ha ora lo sfondo pieno e ben colorato, in tema scuro e chiaro, con il pallino bianco; prima il colore era troppo debole e non si capiva quale fosse. Corretto sulle regole CSS, non visto a schermo.

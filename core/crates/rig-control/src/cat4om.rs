@@ -375,6 +375,18 @@ impl RadioView {
         self.vfos.iter().find(|(n, _, _)| n == vfo).and_then(|(_, f, _)| *f)
     }
 
+    /// Frequenza e modo del VFO B per i display delle radio (quello di nome «B»; senza, l'altro VFO). Solo con una frequenza vera.
+    pub fn vfo_b(&self) -> Option<(u64, Option<String>)> {
+        let other = self.other_vfo();
+        let (_, freq, mode) = self
+            .vfos
+            .iter()
+            .find(|(n, _, _)| n.eq_ignore_ascii_case("B"))
+            .or_else(|| self.vfos.iter().find(|(n, _, _)| Some(n) == other.as_ref()))?;
+        let hz = (*freq)?;
+        (hz > 0).then(|| (hz, mode.clone().map(|m| m.to_ascii_uppercase()).filter(|m| !m.is_empty())))
+    }
+
     /// Il VFO per la trasmissione in split: il primo dei VFO disponibili diverso da quello attivo.
     pub fn other_vfo(&self) -> Option<String> {
         let active = self.active_vfo.clone().or_else(|| self.available_vfos.first().cloned())?;
@@ -1102,6 +1114,10 @@ impl Inner {
             s.mode = view.mode.clone().map(|m| m.to_ascii_uppercase());
             s.ptt = view.ptt.unwrap_or(false);
             s.split = view.split;
+            // il VFO B per i display (FT-2000, FTDX...): Cat4OM lo pubblica con gli altri VFO
+            let vfo_b = view.vfo_b();
+            s.extras.vfo_b_hz = vfo_b.as_ref().map(|(hz, _)| *hz);
+            s.extras.vfo_b_mode = vfo_b.and_then(|(_, mode)| mode);
             if s.state != state || ready {
                 s.message = message;
             }
@@ -2723,6 +2739,29 @@ mod tests {
     use super::*;
 
     // ------------------------------------------------ costruzione e lettura
+
+    #[test]
+    fn vfo_b_is_read_from_the_radio_state() {
+        // VFO A attivo: il B e' quello di nome «B»; il modo si porta in maiuscolo
+        let a = RadioView::from_state(&json!({
+            "radioId": "r", "activeVfo": "A",
+            "vfos": { "A": { "frequency": 14_074_000, "mode": "USB" }, "B": { "frequency": 7_074_000, "mode": "usb" } }
+        }))
+        .expect("stato");
+        assert_eq!(a.vfo_b(), Some((7_074_000, Some("USB".to_string()))));
+        // con il VFO B attivo resta il B (non l'altro)
+        let b = RadioView::from_state(&json!({
+            "radioId": "r", "activeVfo": "B",
+            "vfos": { "A": { "frequency": 14_074_000, "mode": "USB" }, "B": { "frequency": 7_074_000, "mode": "USB" } }
+        }))
+        .expect("stato");
+        assert_eq!(b.vfo_b().map(|(hz, _)| hz), Some(7_074_000));
+        // senza VFO B o senza frequenza: niente
+        let solo = RadioView::from_state(&json!({ "radioId": "r", "vfos": { "A": { "frequency": 14_074_000 } } })).expect("stato");
+        assert_eq!(solo.vfo_b(), None);
+        let zero = RadioView::from_state(&json!({ "radioId": "r", "vfos": { "B": { "frequency": 0 } } })).expect("stato");
+        assert_eq!(zero.vfo_b(), None);
+    }
 
     #[test]
     fn base64_follows_rfc_4648() {
