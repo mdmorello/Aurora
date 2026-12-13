@@ -1108,9 +1108,7 @@ sdrb.monitor.on,Listening on: {device},Прослушивание на: {device}
 sdrb.monitor.error,The monitor did not open: {reason},Прослушивание не открылось: {reason}
 sdrb.monitor.mute,During transmission the monitor goes silent by itself.,Во время передачи прослушивание замолкает само.
 sdrb.grp.recording,Recording,Запись
-sdrb.later,Coming in the next beta versions.,Появится в следующих бета-версиях.
 sdrb.grp.tuning,Tuning,Настройка
-sdrb.grp.more,More,Прочее
 sdrb.cpu,Receiver CPU,Нагрузка приёмника на процессор
 sdrb.cpu.value,{pct}% of one core,{pct} % одного ядра
 tip.sdrb.cpu,How busy the SDR thread is (filters and demodulator). Near 100%: lower the sample rate.,Насколько загружен поток SDR (фильтры и демодулятор). Около 100 %: уменьшите частоту дискретизации.
@@ -1129,6 +1127,147 @@ sdrb.guide,Open the Guide,Открыть справку
 sdrb.err.name,"Names at most {max} characters long, without control characters.","Имена не длиннее {max} символов, без управляющих символов."
 aud.sdr.disabled,RTL-SDR: off (Settings › SDR (beta) › Activation),RTL-SDR: выключен (Настройки › SDR (бета) › Включение)
 aud.sdr.held,"RTL-SDR: ready, reception starts with “Start”","RTL-SDR: готов, приём начинается кнопкой «Пуск»"
+sdrb.grp.tcp,rtl_tcp server (network),Сервер rtl_tcp (сеть)
+sdrb.tcp.enable,Use an rtl_tcp server instead of the USB dongle,Использовать сервер rtl_tcp вместо USB-донгла
+tip.sdrb.tcp.enable,"The dongle is connected to another computer on your network running rtl_tcp. Aurora receives the samples over the network and treats them like those of the USB dongle, with the same demodulator. Off by default.","Донгл подключён к другому компьютеру в Вашей сети, на котором запущен rtl_tcp. Aurora получает отсчёты по сети и обрабатывает их как отсчёты USB-донгла, тем же демодулятором. По умолчанию выключено."
+sdrb.tcp.host,Address,Адрес
+tip.sdrb.tcp.host,"IP address or name of the computer running rtl_tcp, for example 192.168.1.20.","IP-адрес или имя компьютера с rtl_tcp, например 192.168.1.20."
+sdrb.tcp.port,Port,Порт
+tip.sdrb.tcp.port,The rtl_tcp port: usually 1234.,Порт rtl_tcp: обычно 1234.
+tip.sdrb.tcp.name,A name of your choice to recognise the server in the audio input list.,"Имя на Ваш выбор, чтобы узнавать сервер в списке аудиовходов."
+sdrb.tcp.warn,"Security: rtl_tcp has no password and no encryption. Use it only on your home network, never open to the Internet: anyone who reaches it can control the dongle.","Безопасность: у rtl_tcp нет ни пароля, ни шифрования. Используйте его только в домашней сети и никогда не открывайте в Интернет: любой, кто до него доберётся, сможет управлять донглом."
+sdrb.tcp.bw,Network bandwidth needed at this sample rate: about {mbit} Mbit/s. On weak Wi-Fi lower the sample rate (Device page).,Необходимая пропускная способность сети при такой дискретизации: около {mbit} Мбит/с. При слабом Wi-Fi уменьшите частоту дискретизации (страница «Устройство»).
+sdrb.tcp.state,rtl_tcp server: {state},Сервер rtl_tcp: {state}
+sdrb.tcp.connected,connected,подключён
+sdrb.tcp.retrying,"not answering, retrying shortly","не отвечает, скоро будет новая попытка"
+sdrb.tcp.test,"To test the connection use “Test the dongle” in Diagnostics. If the connection drops, Aurora retries by itself.","Чтобы проверить соединение, используйте «Проверить донгл» в разделе «Диагностика». Если соединение прервётся, Aurora повторит попытку сама."
+sdrb.grp.multi,Several dongles together,Несколько донглов вместе
+sdrb.multi.enable,"Use several dongles, one per group of bands","Использовать несколько донглов, по одному на группу диапазонов"
+tip.sdrb.multi.enable,Assign each dongle (by serial number) its bands. Aurora keeps all dongles open and uses the one for the band you are on; the others stay ready. At most 4. Off by default.,"Назначьте каждому донглу (по серийному номеру) его диапазоны. Aurora держит все донглы открытыми и использует тот, что отвечает за диапазон, на котором Вы находитесь; остальные остаются наготове. Не более 4. По умолчанию выключено."
+sdrb.multi.serial,Dongle,Донгл
+tip.sdrb.multi.serial,"The dongle, by serial number. Each dongle must have a different serial number.","Донгл, по серийному номеру. У каждого донгла должен быть свой серийный номер."
+sdrb.multi.bands,Bands,Диапазоны
+tip.sdrb.multi.bands,The bands received by this dongle. A band goes to one dongle only. On unassigned bands the last dongle stays in use.,"Диапазоны, которые принимает этот донгл. Диапазон закрепляется только за одним донглом. На неназначенных диапазонах остаётся в работе последний донгл."
+sdrb.multi.state,State,Состояние
+sdrb.multi.current,in use,используется
+sdrb.multi.ready,ready,готов
+sdrb.multi.add,Add dongle,Добавить донгл
+sdrb.multi.remove,Remove,Убрать
+sdrb.multi.tcpOff,"With the rtl_tcp server on, multiple dongles are not used: switch one of the two off.",При включённом сервере rtl_tcp несколько донглов не используются: выключите что-нибудь одно.
+sdrb.multi.cost,"Each extra dongle always reads its samples (USB traffic and a little CPU), but only the one in use demodulates. The CPU of each is shown here.","Каждый дополнительный донгл всё время читает свои отсчёты (трафик USB и немного процессора), но демодулирует только используемый. Нагрузка процессора каждого видна рядом."
+sdrb.grp.clean,Signal cleaning,Очистка сигнала
+sdrb.clean.nb,Noise blanker (NB),Подавитель помех (NB)
+tip.sdrb.clean.nb,"Removes impulse noise (sparks, motors, electric fences) before the demodulator. More intensity = it also triggers on weaker impulses.","Убирает импульсные помехи (искры, двигатели, электроизгороди) перед демодулятором. Чем выше интенсивность, тем более слабые импульсы он подавляет."
+sdrb.clean.nr,Noise reduction (NR),Шумоподавление (NR)
+tip.sdrb.clean.nr,Lowers the background hiss of the audio. Useful on voice; on digital modes it is usually not needed and can worsen decoding of weak signals.,Снижает фоновый шум звука. Полезно в телефонии; в цифровых режимах обычно не нужно и может ухудшить декодирование слабых сигналов.
+sdrb.clean.notch,Notch filter,Режекторный фильтр (notch)
+tip.sdrb.clean.notch,Removes a steady interfering tone (a carrier). Manually you choose frequency and width.,Убирает мешающий постоянный тон (несущую). Вручную выбираются частота и ширина.
+sdrb.clean.auto,Automatic notch,Автоматический notch
+tip.sdrb.clean.auto,Finds and removes steady tones by itself. Never on digital modes: it would mistake FT8 signals for interference.,Сам находит и убирает постоянные тоны. Никогда в цифровых режимах: он принял бы сигналы FT8 за помехи.
+sdrb.clean.freq,Notch frequency (Hz),Частота notch (Гц)
+tip.sdrb.clean.freq,"The tone to remove, in the audio (100 to 5000 Hz).","Тон, который нужно убрать, в звуке (от 100 до 5000 Гц)."
+sdrb.clean.width,Notch width (Hz),Ширина notch (Гц)
+tip.sdrb.clean.width,How wide the gap is (10 to 1000 Hz). Narrow removes less useful signal.,"Ширина «провала» (от 10 до 1000 Гц). Чем он уже, тем меньше полезного сигнала удаляется."
+sdrb.clean.level,Intensity,Интенсивность
+tip.sdrb.clean.level,From 0 (light) to 100 (strong).,От 0 (слабая) до 100 (сильная).
+sdrb.clean.groups,For the modes,Для режимов
+tip.sdrb.clean.groups,"In which mode groups it is used: digital (FT8 and similar), voice, others.","В каких группах режимов он применяется: цифровые (FT8 и подобные), телефония, прочие."
+sdrb.clean.note,All off by default. On digital modes the decoders work best with the signal as it is: switch cleaning on only if interference covers the signals.,"По умолчанию всё выключено. В цифровых режимах декодеры лучше работают с сигналом как есть: включайте очистку, только если помеха перекрывает сигналы."
+sdrb.rec.folder,Recordings folder,Папка записей
+tip.sdrb.rec.folder,Full path of the folder. Empty = the “sdr-registrazioni” folder in Aurora’s data.,Полный путь к папке. Пусто — папка «sdr-registrazioni» в данных Aurora.
+sdrb.rec.folderDefault,Aurora data folder,папка данных Aurora
+sdrb.rec.format,IQ format,Формат IQ
+tip.sdrb.rec.format,"cu8: 8 bit like the dongle, small files. cf32: 32-bit numbers, files four times larger, read by almost all SDR programs. Next to each file there is a .json with frequency and sample rate.","cu8: 8 бит, как у донгла, небольшие файлы. cf32: 32-битные числа, файлы в четыре раза больше, читаются почти всеми SDR-программами. Рядом с каждым файлом лежит .json с частотой и частотой дискретизации."
+sdrb.rec.maxMb,Maximum size (MB),Максимальный размер (МБ)
+sdrb.rec.maxSec,Maximum duration (s),Максимальная длительность (с)
+tip.sdrb.rec.max,"The recording stops by itself at the first of the two limits, so as not to fill the disk.","Запись останавливается сама при достижении первого из двух пределов, чтобы не заполнить диск."
+sdrb.rec.size,One minute of IQ at this sample rate takes about {mb} MB.,Одна минута IQ при такой дискретизации занимает около {mb} МБ.
+sdrb.rec.iq,Record IQ,Записать IQ
+sdrb.rec.audio,Record audio (WAV),Записать звук (WAV)
+sdrb.rec.stop,Stop recording,Остановить запись
+tip.sdrb.rec.start,"IQ: the raw dongle samples, to replay later in Aurora as if it were the dongle. Audio: what you hear, as 48 kHz WAV. Reception must be running.","IQ: необработанные отсчёты донгла, которые потом можно прослушать в Aurora так, как будто это донгл. Звук: то, что Вы слышите, в WAV 48 кГц. Приём должен быть включён."
+sdrb.rec.running,Recording: {file} · {size} · {s} s,Идёт запись: {file} · {size} · {s} с
+sdrb.rec.dropped,The disk cannot keep up: {n} sample blocks lost. Use cu8 or a faster disk.,Диск не справляется: потеряно блоков отсчётов: {n}. Используйте cu8 или более быстрый диск.
+sdrb.rec.error,The recording stopped: {reason},Запись остановилась: {reason}
+sdrb.rec.list,Aurora recordings,Записи Aurora
+tip.sdrb.rec.list,Only files created by Aurora in this folder: other files are never touched.,"Только файлы, созданные Aurora в этой папке: остальные файлы не трогаются."
+sdrb.rec.none,No recordings.,Записей нет.
+sdrb.rec.play,Replay,Прослушать
+sdrb.rec.playing,"Replaying: {file}. Aurora receives from the file instead of the dongle, on the recorded frequency.","Прослушивание: {file}. Aurora принимает из файла вместо донгла, на записанной частоте."
+sdrb.rec.playStop,Back to the dongle,Вернуться к донглу
+sdrb.rec.delete,Delete,Удалить
+sdrb.rec.confirm,Delete the file? This cannot be undone.,Удалить файл? Это нельзя отменить.
+sdrb.rec.yes,"Yes, delete","Да, удалить"
+sdrb.rec.no,No,Нет
+sdrb.grp.calib,Guided calibration (ppm),Пошаговая калибровка (ppm)
+sdrb.calib.how,"Choose a carrier whose frequency you know well (a time and standard-frequency station, a beacon, a strong AM carrier). Aurora moves the SDR there for a few seconds, measures the error and proposes the correction. The radio is not touched.","Выберите несущую, частоту которой Вы хорошо знаете (станция службы времени и эталонной частоты, маяк, сильная несущая AM). Aurora на несколько секунд настроит туда SDR, измерит ошибку и предложит поправку. Трансивер не затрагивается."
+sdrb.calib.ref,Known frequency,Известная частота
+tip.sdrb.calib.ref,"The exact carrier frequency, in kHz (for example 10000 for 10 MHz).","Точная частота несущей в кГц (например, 10000 для 10 МГц)."
+sdrb.calib.measure,Measure,Измерить
+sdrb.calib.running,Measuring…,Идёт измерение…
+tip.sdrb.calib.measure,"Takes about three seconds. Not possible during transmission, replay or an IQ recording.","Занимает около трёх секунд. Невозможно во время передачи, прослушивания записи или записи IQ."
+sdrb.calib.result,Measured error: {err} ppm (signal {snr} dB above noise). Proposed correction: {ppm} ppm.,Измеренная ошибка: {err} ppm (сигнал на {snr} дБ выше шума). Предлагаемая поправка: {ppm} ppm.
+sdrb.calib.apply,Apply {ppm} ppm,Применить {ppm} ppm
+sdrb.calib.undo,Undo (back to {ppm} ppm),Отменить (вернуться к {ppm} ppm)
+sdrb.calib.notFound,"Carrier not found: check the frequency, the antenna and that the station is on the air.","Несущая не найдена: проверьте частоту, антенну и то, что станция работает в эфире."
+sdrb.grp.split,"Receive with the SDR, transmit with the radio","Принимаю на SDR, передаю на трансивере"
+sdrb.split.enable,On,Включено
+tip.sdrb.split.enable,The SDR follows the radio frequency (plus the shift) and Aurora decodes from the SDR; for transmission the radio is used. The SDR never writes anything to the radio. Off by default.,"SDR следует за частотой трансивера (плюс смещение), а Aurora декодирует с SDR; для передачи используется трансивер. SDR никогда ничего не записывает в трансивер. По умолчанию выключено."
+sdrb.split.shift,Shift,Смещение
+tip.sdrb.split.shift,"Hz to add to the radio frequency, for example for a converter or to correct a difference. Usually 0.","Гц, добавляемые к частоте трансивера, например для конвертера или чтобы скорректировать разницу. Обычно 0."
+sdrb.split.mute,Silence during transmission,Тишина во время передачи
+tip.sdrb.split.mute,During transmission waterfall and decoders receive silence instead of the SDR audio (which would hear your own signal).,Во время передачи водопад и декодеры получают тишину вместо звука SDR (который услышал бы Ваш собственный сигнал).
+sdrb.split.warn,"Mind the antenna: if the dongle is on the same antenna as the radio or close to it, transmission destroys it. You need a switching relay or suitable protection.","Осторожно с антенной: если донгл подключён к той же антенне, что и трансивер, или находится рядом с ней, передача его уничтожит. Нужны коммутационное реле или подходящая защита."
+sdrb.split.note,During transmission the SDR tuning stays still and resumes at the end of the transmission. Memories and scanning are not used with this option.,Во время передачи настройка SDR остаётся на месте и возобновляется по окончании передачи. Память и сканирование с этой опцией не используются.
+sdrb.split.muted,Transmitting: SDR audio silenced.,Передача: звук SDR отключён.
+sdrb.grp.memories,Memories and scanning,Память и сканирование
+sdrb.mem.following,The SDR follows Aurora’s frequency and mode.,SDR следует за частотой и режимом Aurora.
+sdrb.mem.onMemory,The SDR is on a memory: the radio does not change. “Follow the station” to go back.,"SDR стоит на ячейке памяти: трансивер не меняется. «Следовать за станцией», чтобы вернуться."
+sdrb.mem.other,The SDR frequency is now set by replay or calibration.,Частоту SDR сейчас определяет прослушивание записи или калибровка.
+sdrb.mem.none,No memories. “Add memory” saves the current frequency.,Ячеек памяти нет. «Добавить ячейку» сохраняет текущую частоту.
+sdrb.mem.freq,Frequency,Частота
+tip.sdrb.mem.freq,"In kHz, from 100 kHz to 1766 MHz.","В кГц, от 100 кГц до 1766 МГц."
+sdrb.mem.mode,Mode,Режим
+sdrb.mem.tune,Listen,Слушать
+sdrb.mem.add,Add memory,Добавить ячейку
+sdrb.mem.follow,Follow the station,Следовать за станцией
+sdrb.scan.start,Start scanning,Запустить сканирование
+sdrb.scan.stop,Stop scanning,Остановить сканирование
+tip.sdrb.scan.start,"Moves from one memory to the next. It stops by itself when you transmit, switch the SDR off or close the input. It changes only the SDR frequency, never the radio’s.","Переходит от одной ячейки памяти к следующей. Останавливается сама, когда Вы передаёте, выключаете SDR или закрываете вход. Меняет только частоту SDR, но никогда не частоту трансивера."
+sdrb.scan.on,Scanning.,Идёт сканирование.
+sdrb.scan.signal,Scanning stopped on a signal.,Сканирование остановлено на сигнале.
+sdrb.scan.dwell,Dwell on each memory,Задержка на каждой ячейке
+tip.sdrb.scan.dwell,How many seconds it stays on each memory (0.5 to 60).,"Сколько секунд он остаётся на каждой ячейке памяти (от 0,5 до 60)."
+sdrb.scan.squelch,Stop on signal,Останавливаться на сигнале
+tip.sdrb.scan.squelch,"Stays on the memory as long as the signal is above the threshold, then moves on after the wait.","Остаётся на ячейке, пока сигнал выше порога, затем после ожидания идёт дальше."
+tip.sdrb.scan.level,The signal threshold in the channel (dBFS). Look at “Signal now” to choose it.,"Порог сигнала в канале (дБFS). Ориентируйтесь на «Сигнал сейчас», чтобы выбрать его."
+sdrb.scan.hold,Wait after the signal,Ожидание после сигнала
+tip.sdrb.scan.hold,Seconds to wait after the signal ends before moving to the next memory.,Секунды ожидания после окончания сигнала перед переходом к следующей ячейке памяти.
+sdrb.scan.now,Signal now,Сигнал сейчас
+sdrb.scan.splitOff,"With “Receive with the SDR, transmit with the radio” on, memories and scanning are idle.","При включённом «Принимаю на SDR, передаю на трансивере» память и сканирование не работают."
+sdrb.scan.note,"Memories and scanning change only the SDR frequency: radio, Aurora’s frequency and transmission do not change.","Память и сканирование меняют только частоту SDR: трансивер, частота Aurora и передача не меняются."
+sdrb.err.notch,"Notch: frequency 100 to 5000 Hz, width 10 to 1000 Hz, intensity 0 to 100.","Notch: частота от 100 до 5000 Гц, ширина от 10 до 1000 Гц, интенсивность от 0 до 100."
+sdrb.err.notchAuto,The automatic notch is not used on digital modes.,Автоматический notch в цифровых режимах не используется.
+sdrb.err.tcp,rtl_tcp: enter a valid address and a port from 1 to 65535.,rtl_tcp: введите допустимый адрес и порт от 1 до 65535.
+sdrb.err.multi,"Several dongles: at most 4, each with a different serial number and at least one band, each band to one dongle only, not together with rtl_tcp.","Несколько донглов: не более 4, у каждого свой серийный номер и хотя бы один диапазон, каждый диапазон только за одним донглом, не вместе с rtl_tcp."
+sdrb.err.recording,"Recording: folder with a full path, 1 to 20000 MB, 1 to 3600 seconds.","Запись: папка с полным путём, от 1 до 20000 МБ, от 1 до 3600 секунд."
+sdrb.err.shift,Invalid shift.,Недопустимое смещение.
+sdrb.err.memory,"Memories: at most 100, frequency 100 kHz to 1766 MHz, short name, mode from the list.","Память: не более 100 ячеек, частота от 100 кГц до 1766 МГц, короткое имя, режим из списка."
+sdrb.err.scanner,"Scanning: dwell 0.5 to 60 s, wait 0 to 30 s, threshold within limits.","Сканирование: задержка от 0,5 до 60 с, ожидание от 0 до 30 с, порог в допустимых пределах."
+sdrb.why.sdr_off,The SDR is off (Activation).,SDR выключен («Включение»).
+sdrb.why.no_receiver,Reception must be running: choose the RTL-SDR input in Audio and start.,Приём должен быть включён: выберите вход RTL-SDR в разделе «Аудио» и запустите.
+sdrb.why.busy,"Another operation is already running (recording, measurement or scanning).","Уже выполняется другая операция (запись, измерение или сканирование)."
+sdrb.why.playback,Not during replay: go back to the dongle first.,Не во время прослушивания записи: сначала вернитесь к донглу.
+sdrb.why.transmitting,Not during transmission.,Не во время передачи.
+sdrb.why.rx_split,"Not with “Receive with the SDR, transmit with the radio” on.","Не при включённом «Принимаю на SDR, передаю на трансивере»."
+sdrb.why.no_memories,No memories saved.,Нет сохранённых ячеек памяти.
+sdrb.why.not_found,File not found.,Файл не найден.
+sdrb.why.in_use,The file is in use (recording or replay).,Файл используется (запись или прослушивание).
+sdrb.why.bad_file,The file cannot be replayed (description missing or invalid).,Файл нельзя прослушать (описание отсутствует или недопустимо).
+sdrb.why.no_folder,No folder for recordings.,Нет папки для записей.
+sdrb.why.no_input,The RTL-SDR input is not open (Settings › Audio).,Вход RTL-SDR не открыт (Настройки › Аудио).
+sdrb.why.no_samples,No samples received during the measurement.,Во время измерения не получено ни одного отсчёта.
+sdrb.why.other,Failed: {reason},Не удалось: {reason}
 auto.title,Automation,Автоматизация
 auto.unavailable,Automation is not available on this Aurora.,Автоматизация недоступна в этой версии Aurora.
 auto.status,Status,Состояние
@@ -9208,6 +9347,16 @@ t.u6x35bhvcr,"[[sdrb.pg.diag]]: the dongle state (updated every second), the inp
 t.1c0vemtbslz,"[[sdrb.pg.diag]] · [[rtl.grp.test]]: “[[rtl.test.run]]” runs the step-by-step test (found, opens, samples, level). With the receiver on it uses its readings; otherwise it opens the dongle for a second.","[[sdrb.pg.diag]] · [[rtl.grp.test]]: «[[rtl.test.run]]» выполняет проверку шаг за шагом (найден, открывается, отсчёты, уровень). Если приёмник включён, она использует его измерения; иначе открывает донгл на секунду."
 t.1t3qppo31z8,"[[sdrb.pg.diag]] · [[sdrb.grp.report]]: “[[sdrb.report]]” sends the assistance package with the SDR section (state, driver version, dongle, recent errors), without personal data (callsign, locator, passwords, names given to dongles), and gives you a code: write it in the GitHub issue together with the dongle model, the system, what you did and what happened. “[[sdrb.bundle]]” opens Assistance with the full package.","[[sdrb.pg.diag]] · [[sdrb.grp.report]]: «[[sdrb.report]]» отправляет пакет для поддержки с разделом SDR (состояние, версия драйвера, донгл, недавние ошибки) без личных данных (позывной, локатор, пароли, имена, присвоенные донглам) и выдаёт код: напишите его в обращении на GitHub вместе с моделью донгла, системой, тем, что вы делали, и тем, что произошло. «[[sdrb.bundle]]» открывает «Поддержку» с полным пакетом."
 t.1e35gkapi5n,"[[sdrb.pg.help]]: what the SDR is, the invitation to try it, the “[[sdrb.guide]]” button and the driver steps for your system (Zadig on Windows, dvb module on Linux), the same as at first start.","[[sdrb.pg.help]]: что такое SDR, приглашение попробовать его, кнопка «[[sdrb.guide]]» и шаги для драйвера вашей системы (Zadig в Windows, модуль dvb в Linux), те же, что при первом запуске."
+t.29ct2acmqzn,"SDR (beta): network, several dongles, cleaning, recording, calibration, memories","SDR (бета): сеть, несколько донглов, очистка, запись, калибровка, память"
+t.kd68bdvhxr,"These extra functions are all off from the factory and are set only from the PC, in [[nav.settings]] › [[sdrb.fam]]. They have been tried only with fake dongles and a fake rtl_tcp server: never with real dongles, a real network or a real radio. If something goes wrong, press “[[sdrb.report]]” in [[sdrb.pg.diag]]: the report contains no folders, no rtl_tcp addresses and no memory names.","Все эти дополнительные функции по умолчанию выключены и настраиваются только на ПК, в [[nav.settings]] › [[sdrb.fam]]. Их проверяли только с поддельными донглами и поддельным сервером rtl_tcp: никогда с настоящими донглами, настоящей сетью или настоящим трансивером. Если что-то не так, нажмите «[[sdrb.report]]» в [[sdrb.pg.diag]]: в отчёте нет папок, адресов rtl_tcp и названий ячеек памяти."
+t.bzrjl0dfvn,"Warning: with “Receive with the SDR, transmit with the radio”, if the dongle is on the same antenna as the radio or close to it, transmitting destroys it. You need a changeover relay or other protection. Also, rtl_tcp has no password and no encryption: use it only on your home network, never open to the Internet.","Внимание: при «Принимаю на SDR, передаю на трансивере», если донгл подключён к той же антенне, что и трансивер, или рядом с ней, передача его уничтожит. Нужно коммутационное реле или другая защита. Кроме того, у rtl_tcp нет ни пароля, ни шифрования: используйте его только в домашней сети, никогда не открывайте в интернет."
+t.22m413sqzsy,[[sdrb.pg.device]] › “[[sdrb.grp.tcp]]”: use a dongle plugged into another computer on the network that runs rtl_tcp. Write the address and the port (usually 1234) and a name. The demodulator is the same; if the connection drops Aurora reconnects by itself. To test it use “[[rtl.test.run]]” in [[sdrb.pg.diag]]. The network bandwidth is about 38 Mbit/s at 2.4 Msps (2 bytes per sample): with a weak Wi-Fi lower the sample rate.,"[[sdrb.pg.device]] › «[[sdrb.grp.tcp]]»: используйте донгл, подключённый к другому компьютеру в сети, на котором запущен rtl_tcp. Укажите адрес, порт (обычно 1234) и имя. Демодулятор тот же; если соединение пропадает, Aurora подключается заново сама. Для проверки используйте «[[rtl.test.run]]» в [[sdrb.pg.diag]]. Полоса сети — около 38 Мбит/с при 2,4 Msps (2 байта на отсчёт): при слабом Wi-Fi уменьшите частоту дискретизации."
+t.24xntkblvrr,"[[sdrb.pg.device]] › “[[sdrb.grp.multi]]”: up to 4 dongles, each one (recognised by its serial number, which must be different for all) with its own bands, from 160 m to 70 cm; a band can belong to only one dongle. Aurora keeps them all open and uses the one for the current band; the others only read, and this costs USB traffic and a little CPU (shown for each one). It is not used together with rtl_tcp.","[[sdrb.pg.device]] › «[[sdrb.grp.multi]]»: до 4 донглов, каждый (определяется по серийному номеру, который должен быть разным у всех) со своими диапазонами, от 160 м до 70 см; диапазон может принадлежать только одному донглу. Aurora держит их все открытыми и использует тот, который относится к текущему диапазону; остальные только читают, а это требует USB-трафика и немного процессора (показано для каждого). Не используется вместе с rtl_tcp."
+t.bl3c81kusk,"[[sdrb.pg.modes]] › “[[sdrb.grp.clean]]”: impulse noise blanker (NB, before the demodulator), noise reduction (NR, on the audio), manual notch filter (frequency 100 to 5000 Hz, width 10 to 1000 Hz) or automatic. Intensity from 0 to 100 and a choice of mode groups (digital, voice, others; by default voice and others). The automatic notch is never used on digital modes. On digital modes the advice is to leave everything off.","[[sdrb.pg.modes]] › «[[sdrb.grp.clean]]»: подавитель импульсных помех (NB, перед демодулятором), шумоподавление (NR, по звуку), ручной режекторный фильтр notch (частота от 100 до 5000 Гц, ширина от 10 до 1000 Гц) или автоматический. Интенсивность от 0 до 100 и выбор групп видов связи (цифровые, речь, другие; по умолчанию речь и другие). Автоматический notch никогда не применяется на цифровых видах связи. На цифровых видах связи лучше оставить всё выключенным."
+t.11thcor00ux,"[[sdrb.pg.audio]] › “[[sdrb.grp.recording]]”: records the IQ (cu8 8-bit or cf32, with a .json file next to it holding frequency and sample rate) or the audio (WAV at 48 kHz). You can set a limit on size (MB) and duration (s) and choose the folder (empty = “sdr-registrazioni” in Aurora’s data). The list shows only the files created by Aurora. “[[sdrb.rec.play]]” plays an IQ file as if it were the dongle (on the recorded frequency), “[[sdrb.rec.playStop]]” goes back to the dongle. “[[sdrb.rec.delete]]” asks for confirmation and cannot be undone.","[[sdrb.pg.audio]] › «[[sdrb.grp.recording]]»: записывает IQ (cu8 8 бит или cf32, рядом файл .json с частотой и частотой дискретизации) или звук (WAV 48 кГц). Можно задать предел размера (МБ) и длительности (с) и выбрать папку (пусто = «sdr-registrazioni» в данных Aurora). В списке только файлы, созданные Aurora. «[[sdrb.rec.play]]» воспроизводит файл IQ так, будто это донгл (на записанной частоте), «[[sdrb.rec.playStop]]» возвращает к донглу. «[[sdrb.rec.delete]]» просит подтверждения, отменить удаление нельзя."
+t.27s0zmdh9r7,"[[sdrb.pg.tuning]] › “[[sdrb.grp.calib]]”: write a known frequency (a time and frequency standard station, a beacon, a strong AM carrier) and press “[[sdrb.calib.measure]]”. The measurement takes about 3 seconds: the SDR goes to that frequency and then comes back, the radio is not touched. Aurora shows the error and the suggested correction: “Apply” accepts it, “Undo” goes back to the previous value. It cannot be done during transmission, replay or IQ recording.","[[sdrb.pg.tuning]] › «[[sdrb.grp.calib]]»: введите известную частоту (станцию эталонного времени и частоты, маяк, сильную несущую AM) и нажмите «[[sdrb.calib.measure]]». Измерение длится около 3 секунд: SDR переходит на эту частоту и потом возвращается, трансивер не затрагивается. Aurora показывает ошибку и предлагаемую поправку: «Применить» принимает её, «Отменить» возвращает прежнее значение. Нельзя во время передачи, прослушивания записи или записи IQ."
+t.11zns1dojro,"[[sdrb.pg.tuning]] › “[[sdrb.grp.split]]”: the SDR follows the radio’s frequency plus a shift in Hz. While transmitting the SDR tuning stays still and, with “[[sdrb.split.mute]]” (on by default), the waterfall and decoders receive silence. The SDR never writes anything to the radio.","[[sdrb.pg.tuning]] › «[[sdrb.grp.split]]»: SDR следует за частотой трансивера плюс сдвиг в Гц. Во время передачи настройка SDR остаётся на месте, а при включённом «[[sdrb.split.mute]]» (по умолчанию включено) водопад и декодеры получают тишину. SDR никогда ничего не пишет в трансивер."
+t.tayysd6g59,"[[sdrb.pg.tuning]] › “[[sdrb.grp.memories]]”: memories with name, frequency and mode (USB, LSB, AM, FM, WFM, CW, FT8). “[[sdrb.mem.tune]]” takes the SDR to a memory, “[[sdrb.mem.follow]]” makes it follow Aurora again. Scanning stops on each memory for 0.5 to 60 s; with “[[sdrb.scan.squelch]]” it stops on the signal (threshold in dBFS and wait after the signal). They change only the SDR’s frequency, never the radio’s. Scanning stops by itself while transmitting, with the SDR off or with the input closed, and is not used with “[[sdrb.grp.split]]”.","[[sdrb.pg.tuning]] › «[[sdrb.grp.memories]]»: ячейки памяти с именем, частотой и видом связи (USB, LSB, AM, FM, WFM, CW, FT8). «[[sdrb.mem.tune]]» переводит SDR на ячейку, «[[sdrb.mem.follow]]» снова заставляет его следовать за Aurora. Сканирование задерживается на каждой ячейке от 0,5 до 60 с; при «[[sdrb.scan.squelch]]» оно останавливается на сигнале (порог в dBFS и ожидание после сигнала). Они меняют только частоту SDR, никогда частоту трансивера. Сканирование останавливается само при передаче, при выключенном SDR или закрытом входе и не используется вместе с «[[sdrb.grp.split]]»."
 t.s0mzucgzhn,"RTL-SDR: dongles, normal things and limits","RTL-SDR: донглы, что нормально и ограничения"
 t.1gbxxrilido,"Which dongle: the RTL-SDR Blog V4 is the easiest (short waves with its HF upconverter, precise crystal, bias-T). The V3 is fine, but below 28.8 MHz it uses direct sampling: less sensitive and more disturbed by strong signals. Generic dongles with an R820T only work on VHF and UHF and often have an imprecise crystal (ppm correction needed).","Какой донгл: RTL-SDR Blog V4 — самый удобный (короткие волны через его КВ-конвертер, точный кварц, bias-T). V3 тоже подходит, но ниже 28,8 МГц использует прямую оцифровку: она менее чувствительна и сильнее страдает от мощных сигналов. Обычные донглы с R820T работают только на УКВ и УВЧ и часто имеют неточный кварц (нужна коррекция ppm)."
 t.1hiy5zyiaa1,"Normal: the dongle only receives. To transmit you always need the radio, connected as usual (audio output and CAT).","Нормально: донгл только принимает. Для передачи всегда нужна радиостанция, подключённая как обычно (звуковой выход и CAT)."
@@ -10009,7 +10158,7 @@ t.24x12qzxet1,"The card’s buttons: “[[diag.slow_pc.to2]]” or “[[diag.slo
 t.2akh9th7n56,"By hand: [[nav.settings]] › [[sw.fam.modes]] › [[sw.sub.ft8]] › [[fil.decode]] › “[[dec.depth]]”, with the three entries “[[dec.depth1]]”, “[[dec.depth2]]” and “[[dec.depth3]]” (factory Deep; Q65 always uses deep). The deeper it is, the more weak messages it finds and the more CPU it uses. If FT8 works well only with “[[dec.depth1]]” or “[[dec.depth2]]”, it means the PC is below the recommended requirements (4 cores and 8 GB; Aurora decodes with all processors but one).","Вручную: [[nav.settings]] › [[sw.fam.modes]] › [[sw.sub.ft8]] › [[fil.decode]] › «[[dec.depth]]», три пункта «[[dec.depth1]]», «[[dec.depth2]]» и «[[dec.depth3]]» (по умолчанию Deep; Q65 всегда использует глубокий). Чем глубже, тем больше слабых сообщений находится и тем больше используется процессор. Если FT8 хорошо работает только с «[[dec.depth1]]» или «[[dec.depth2]]», это означает, что ПК ниже рекомендуемых требований (4 ядра и 8 ГБ; Aurora декодирует всеми процессорами, кроме одного)."
 t.1o45n1jb3w0,"Other things that lighten the load: turn off “[[jx.SWLMode]]” (it searches deeper and on a wider window: it is only useful when you do not transmit) and close heavy programs. Right after Aurora starts, while the radio and audio are still coming up, the card does not appear (about 20 seconds), and a card already shown disappears by itself after about 10 minutes.","Другое, что снижает нагрузку: выключите «[[jx.SWLMode]]» (он ищет глубже и в более широком окне: полезен только когда Вы не передаёте) и закройте тяжёлые программы. Сразу после запуска Aurora, пока трансивер и звук ещё поднимаются, карточка не появляется (около 20 секунд), а уже показанная карточка исчезает сама примерно через 10 минут."
 t.1qipocn839i,RTL-SDR SDR (beta),SDR на RTL-SDR (бета)
-t.2g7i6lt094t,"With an RTL-SDR dongle connected to the PC, Aurora can receive by itself, without a radio: the dongle follows frequency and mode and feeds the waterfall and decoders. It is a feature in testing (beta) and off from the factory: turn it on in Settings › SDR (beta) › Activation with “Enable SDR (beta)”; when off, Aurora does not look for dongles and uses no CPU. Give it a try: if something goes wrong, press “Send SDR report” (Diagnostics) and open an issue on GitHub with the code you get.","С донглом RTL-SDR, подключённым к ПК, Aurora может принимать сама, без трансивера: донгл следует за частотой и режимом и питает водопад и декодеры. Это функция в тестировании (бета), с завода выключенная: она включается в Настройки › SDR (бета) › Включение пунктом «Включить SDR (бета)»; пока она выключена, Aurora не ищет донглы и не тратит процессор. Попробуйте: если что-то не работает, нажмите «Отправить отчёт SDR» (Диагностика) и откройте обращение на GitHub с полученным кодом."
+t.1ttmmkdcn8u,"With an RTL-SDR dongle connected to the PC, Aurora can receive by itself, without a radio: the dongle follows frequency and mode and feeds the waterfall and decoders. It is a feature in testing (beta) and off from the factory: turn it on in Settings › SDR (beta) › Activation with “Enable SDR (beta)”; when off, Aurora does not look for dongles and uses no CPU. New, also off from the factory and PC only: rtl_tcp server on the network, up to 4 dongles together, signal cleaning (NB, NR, notch), recording and replay of IQ and audio, guided calibration in ppm, “receive with the SDR, transmit with the radio” (warning: a dongle on the same antenna is destroyed when transmitting), memories and scanning. Tried only with fake dongles and a fake server, never with real hardware. Give it a try: if something goes wrong, press “Send SDR report” (Diagnostics) and open an issue on GitHub with the code you get.","С донглом RTL-SDR, подключённым к ПК, Aurora может принимать сама, без трансивера: донгл следует за частотой и видом связи и питает водопад и декодеры. Это функция в тестировании (бета), по умолчанию выключена: включается в Настройки › SDR (бета) › Активация через «Включить SDR (бета)»; пока она выключена, Aurora не ищет донглы и не использует процессор. Новое, тоже по умолчанию выключено и только на ПК: сервер rtl_tcp в сети, до 4 донглов вместе, очистка сигнала (NB, NR, notch), запись и воспроизведение IQ и звука, пошаговая калибровка в ppm, «принимаю на SDR, передаю на трансивере» (внимание: донгл на той же антенне при передаче выходит из строя), память и сканирование. Проверено только с поддельными донглами и поддельным сервером, никогда с настоящим оборудованием. Попробуйте: если что-то не так, нажмите «Отправить отчёт SDR» (Диагностика) и откройте обращение на GitHub с полученным кодом."
 t.1ytnncyfpq2,Compact rows in the message lists,Компактные строки в списках сообщений
 t.23imios1pcc,"New option “Compact rows” in Settings › Appearance › List and units, off by default: when on, the rows of Band activity, CQ, RX window and Log RX are lower and without separator lines, so more messages fit. Colours and highlights stay those of the theme.","Новая опция «Компактные строки» в Настройки › Внешний вид › Список и единицы, по умолчанию выключена: при включении строки Активности на диапазоне, CQ, окна RX и RX журнала ниже и без разделительных линий, поэтому помещается больше сообщений. Цвета и выделения остаются цветами темы."
 t.1zkwviuar5h,Guide: five pages for beginners,Руководство: пять страниц для начинающих

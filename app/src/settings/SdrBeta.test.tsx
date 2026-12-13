@@ -15,8 +15,15 @@ vi.mock('../api/client', async (original) => {
     postSdrRun: vi.fn(),
     postSdrReport: vi.fn(),
     getAudioDevices: vi.fn(),
+    getSdrRecordings: vi.fn(),
+    deleteSdrRecording: vi.fn(),
+    postSdrPlayback: vi.fn(),
+    postSdrRecord: vi.fn(),
+    postSdrCalibrate: vi.fn(),
+    postSdrScanner: vi.fn(),
   };
 });
+import { deleteSdrRecording, getSdrRecordings, postSdrCalibrate, postSdrPlayback, postSdrScanner } from '../api/client';
 import { ApiError, getAudioDevices, getSdrSettings, getSdrStatus, postSdrReport, postSdrRun, postSdrScan, postSdrTest, putSdrSettings, type AudioDevices, type SdrSettings, type SdrStatus, type SdrTestReport } from '../api/client';
 import { duplicateSerials, levelPercent, levelZone, offsetLimitHz, resetModeGroups, resetSection, validateSdr } from '../lib/rtlsdr';
 import { SdrActivationPage, SdrAudioPage, SdrDevicePage, SdrDiagnosticsPage, SdrHelpPage, SdrModesPage, SdrReceptionPage, SdrTuningPage } from './SdrBeta';
@@ -43,6 +50,17 @@ const DEFAULTS: SdrSettings = {
   serial: null,
   digital_gain_db: 0,
   groups: { digital: { agc: 'off', low_hz: 50, high_hz: 4000 }, voice: { agc: 'slow', low_hz: 200, high_hz: 2900 }, other: { agc: 'slow', low_hz: 50, high_hz: 4000 } },
+  clean: {
+    nb: { enabled: false, level: 50, groups: { digital: false, voice: true, other: true } },
+    nr: { enabled: false, level: 50, groups: { digital: false, voice: true, other: true } },
+    notch: { enabled: false, auto: false, freq_hz: 1000, width_hz: 100, level: 50, groups: { digital: false, voice: true, other: true } },
+  },
+  rtl_tcp: { enabled: false, host: '', port: 1234, name: '' },
+  multi: { enabled: false, assignments: [] },
+  recording: { folder: null, iq_format: 'cu8', max_mb: 500, max_seconds: 60 },
+  rx_split: { enabled: false, shift_hz: 0, mute_tx: true },
+  memories: [],
+  scanner: { dwell_ms: 3000, squelch_stop: false, squelch_db: -50, hold_ms: 2000 },
 };
 const ON: SdrSettings = { ...DEFAULTS, enabled: true };
 
@@ -84,6 +102,11 @@ describe('SDR (beta) pages', () => {
     vi.mocked(postSdrRun).mockReset().mockResolvedValue(STATUS);
     vi.mocked(postSdrReport).mockReset();
     vi.mocked(getAudioDevices).mockReset().mockResolvedValue(AUDIO);
+    vi.mocked(getSdrRecordings).mockReset().mockResolvedValue([]);
+    vi.mocked(deleteSdrRecording).mockReset().mockResolvedValue();
+    vi.mocked(postSdrPlayback).mockReset().mockResolvedValue(STATUS);
+    vi.mocked(postSdrCalibrate).mockReset();
+    vi.mocked(postSdrScanner).mockReset().mockResolvedValue(STATUS);
   });
 
   it('off by default: every page shows only the beta warning, activation turns it on', async () => {
@@ -203,6 +226,70 @@ describe('SDR (beta) pages', () => {
     expect(screen.getByText('Si apre').closest('li')).toHaveClass('rtl-step--failed');
   });
 
+  it('device: rtl_tcp warns about the open network and multiple dongles are checked', async () => {
+    render(<SdrDevicePage />);
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Usa un server rtl_tcp al posto della chiavetta USB' }));
+    expect(screen.getByText(/rtl_tcp non ha password né cifratura/)).toBeInTheDocument();
+    expect(screen.getByText(/circa 38.4 Mbit\/s/)).toBeInTheDocument();
+    // senza indirizzo non si salva
+    expect(screen.getByText(/scrivi un indirizzo valido/)).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Indirizzo' }), { target: { value: '192.168.1.20' } });
+    await waitFor(() => expect(lastSent()?.rtl_tcp).toEqual({ enabled: true, host: '192.168.1.20', port: 1234, name: '' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi chiavetta' }));
+    expect(screen.getByText(/Con il server rtl_tcp acceso le chiavette multiple/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: '20m' }));
+    await waitFor(() => expect(lastSent()?.multi.assignments).toEqual([{ serial: '00000001', bands: ['20m'] }]));
+  });
+
+  it('modes: the automatic notch never takes the digital modes, reset turns cleaning off', async () => {
+    render(<SdrModesPage />);
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Riduzione del fruscio (NR)' }));
+    const digital = screen.getByRole('checkbox', { name: /^Filtro notch · Modi digitali/ });
+    fireEvent.click(digital);
+    expect(digital).toBeChecked();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Notch automatico' }));
+    expect(digital).not.toBeChecked();
+    expect(digital).toBeDisabled();
+    await waitFor(() => expect(lastSent()?.clean.notch.auto).toBe(true));
+    expect(lastSent()?.clean.notch.groups.digital).toBe(false);
+    expect(lastSent()?.clean.nr.enabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Ripristina valori di base' }));
+    await waitFor(() => expect(lastSent()?.clean).toEqual(DEFAULTS.clean));
+  });
+
+  it('audio: recordings are listed, replayed and deleted only after the confirmation', async () => {
+    vi.mocked(getSdrRecordings).mockResolvedValue([
+      { name: 'aurora-sdr-iq-20261213-101500-14074k.cu8', kind: 'iq', format: 'cu8', bytes: 4_800_000, seconds: 1, sample_rate: 2_400_000, center_hz: 14_124_000, dial_hz: 14_074_000, mode: 'FT8', created_ms: 2 },
+    ]);
+    render(<SdrAudioPage />);
+    expect(await screen.findByText(/aurora-sdr-iq-20261213-101500-14074k\.cu8/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Riascolta' }));
+    await waitFor(() => expect(postSdrPlayback).toHaveBeenCalledWith('aurora-sdr-iq-20261213-101500-14074k.cu8', expect.anything()));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancella' }));
+    expect(deleteSdrRecording).not.toHaveBeenCalled();
+    expect(screen.getByText('Cancellare il file? Non si può annullare.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sì, cancella' }));
+    await waitFor(() => expect(deleteSdrRecording).toHaveBeenCalledWith('aurora-sdr-iq-20261213-101500-14074k.cu8', expect.anything()));
+  });
+
+  it('tuning: the ppm wizard measures, applies and undoes; memories tune the SDR only', async () => {
+    vi.mocked(postSdrCalibrate).mockResolvedValue({ reference_hz: 10_000_000, measured_hz: 10_000_230, error_ppm: 23, snr_db: 30, found: true, current_ppm: 0, suggested_ppm: -23 });
+    render(<SdrTuningPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Misura' }));
+    await waitFor(() => expect(postSdrCalibrate).toHaveBeenCalledWith(10_000_000, 3));
+    fireEvent.click(await screen.findByRole('button', { name: 'Applica -23 ppm' }));
+    await waitFor(() => expect(lastSent()?.ppm).toBe(-23));
+    fireEvent.click(screen.getByRole('button', { name: 'Annulla (torna a 0 ppm)' }));
+    await waitFor(() => expect(lastSent()?.ppm).toBe(0));
+    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi memoria' }));
+    await waitFor(() => expect(lastSent()?.memories).toEqual([{ name: '', freq_hz: 14_074_000, mode: 'USB' }]));
+    fireEvent.click(screen.getByRole('button', { name: 'Ascolta' }));
+    await waitFor(() => expect(postSdrScanner).toHaveBeenCalledWith('tune', 0));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Acceso' }));
+    expect(screen.getByText(/la trasmissione la distrugge/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ascolta' })).toBeDisabled();
+  });
+
   it('says when the engine has no SDR, and the help page is always there', async () => {
     vi.mocked(getSdrSettings).mockRejectedValue(new ApiError(404, 'sdr_unavailable'));
     const view = render(<SdrDiagnosticsPage />);
@@ -229,6 +316,25 @@ describe('rtl-sdr rules', () => {
     expect(Object.keys(validateSdr({ ...DEFAULTS, sample_rate: 1_920_000, offset_hz: 900_000, fm: { ...DEFAULTS.fm, wide: true } }))).toEqual(['offset_hz']);
   });
 
+  it('check the second-round values like the engine', () => {
+    const c = clone(DEFAULTS);
+    c.clean.notch = { ...c.clean.notch, auto: true, groups: { digital: true, voice: true, other: true } };
+    c.clean.nb.level = 101;
+    expect(Object.keys(validateSdr(c))).toEqual(['clean.nb', 'clean.notch']);
+    const m = clone(DEFAULTS);
+    m.multi = { enabled: true, assignments: [{ serial: 'A', bands: ['20m'] }, { serial: 'B', bands: ['20m'] }] };
+    m.rtl_tcp = { enabled: true, host: 'bad host!', port: 0, name: '' };
+    m.recording.folder = 'relativa';
+    m.memories = [{ name: 'x', freq_hz: 50, mode: 'USB' }];
+    m.scanner.dwell_ms = 100;
+    expect(Object.keys(validateSdr(m))).toEqual(['rtl_tcp', 'multi', 'recording', 'memories', 'scanner']);
+    const ok = clone(DEFAULTS);
+    ok.multi = { enabled: true, assignments: [{ serial: 'A', bands: ['20m', '40m'] }, { serial: 'B', bands: ['2m'] }] };
+    ok.recording.folder = 'C:\\SDR';
+    ok.memories = [{ name: 'Faro', freq_hz: 28_200_000, mode: 'cw' }];
+    expect(validateSdr(ok)).toEqual({});
+  });
+
   it('judge the level and place it on the bar', () => {
     expect(levelZone(-50, 0)).toBe('low');
     expect(levelZone(-25, 0)).toBe('good');
@@ -247,6 +353,8 @@ describe('rtl-sdr rules', () => {
     expect(audio.ppm).toBe(3);
     expect(audio.enabled).toBe(true);
     expect(resetSection(mine, DEFAULTS, 'tuning').ppm).toBe(0);
+    const withMem = { ...mine, memories: [{ name: 'a', freq_hz: 7_074_000, mode: 'USB' }] };
+    expect(resetSection(withMem, DEFAULTS, 'tuning').memories).toHaveLength(1);
     expect(duplicateSerials([{ index: 0, name: 'a', serial: '1' }, { index: 1, name: 'b', serial: '1' }, { index: 2, name: 'c', serial: null }])).toEqual(['1']);
   });
 });

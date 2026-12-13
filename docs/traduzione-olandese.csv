@@ -1108,9 +1108,7 @@ sdrb.monitor.on,Listening on: {device},Meeluisteren op: {device}
 sdrb.monitor.error,The monitor did not open: {reason},Meeluisteren kon niet worden geopend: {reason}
 sdrb.monitor.mute,During transmission the monitor goes silent by itself.,Tijdens het zenden wordt het meeluisteren vanzelf stil.
 sdrb.grp.recording,Recording,Opname
-sdrb.later,Coming in the next beta versions.,Komt in de volgende betaversies.
 sdrb.grp.tuning,Tuning,Afstemming
-sdrb.grp.more,More,Overig
 sdrb.cpu,Receiver CPU,CPU van de ontvanger
 sdrb.cpu.value,{pct}% of one core,{pct} % van één kern
 tip.sdrb.cpu,How busy the SDR thread is (filters and demodulator). Near 100%: lower the sample rate.,Hoe druk de SDR-thread is (filters en demodulator). Rond 100 %: verlaag de bemonsteringsfrequentie.
@@ -1129,6 +1127,147 @@ sdrb.guide,Open the Guide,Handleiding openen
 sdrb.err.name,"Names at most {max} characters long, without control characters.","Namen van maximaal {max} tekens, zonder stuurtekens."
 aud.sdr.disabled,RTL-SDR: off (Settings › SDR (beta) › Activation),RTL-SDR: uit (Instellingen › SDR (beta) › Activering)
 aud.sdr.held,"RTL-SDR: ready, reception starts with “Start”","RTL-SDR: klaar, de ontvangst start met “Start”"
+sdrb.grp.tcp,rtl_tcp server (network),rtl_tcp-server (netwerk)
+sdrb.tcp.enable,Use an rtl_tcp server instead of the USB dongle,Een rtl_tcp-server gebruiken in plaats van de USB-dongle
+tip.sdrb.tcp.enable,"The dongle is connected to another computer on your network running rtl_tcp. Aurora receives the samples over the network and treats them like those of the USB dongle, with the same demodulator. Off by default.","De dongle zit op een andere computer in je netwerk waarop rtl_tcp draait. Aurora ontvangt de samples via het netwerk en behandelt ze als die van de USB-dongle, met dezelfde demodulator. Standaard uit."
+sdrb.tcp.host,Address,Adres
+tip.sdrb.tcp.host,"IP address or name of the computer running rtl_tcp, for example 192.168.1.20.","IP-adres of naam van de computer waarop rtl_tcp draait, bijvoorbeeld 192.168.1.20."
+sdrb.tcp.port,Port,Poort
+tip.sdrb.tcp.port,The rtl_tcp port: usually 1234.,De rtl_tcp-poort: meestal 1234.
+tip.sdrb.tcp.name,A name of your choice to recognise the server in the audio input list.,Een naam naar keuze om de server te herkennen in de lijst met audio-ingangen.
+sdrb.tcp.warn,"Security: rtl_tcp has no password and no encryption. Use it only on your home network, never open to the Internet: anyone who reaches it can control the dongle.","Veiligheid: rtl_tcp heeft geen wachtwoord en geen versleuteling. Gebruik het alleen in je thuisnetwerk, nooit open op internet: iedereen die er bij kan, kan de dongle bedienen."
+sdrb.tcp.bw,Network bandwidth needed at this sample rate: about {mbit} Mbit/s. On weak Wi-Fi lower the sample rate (Device page).,Benodigde netwerkbandbreedte bij deze bemonstering: ongeveer {mbit} Mbit/s. Verlaag bij zwak wifi de bemonsteringsfrequentie (pagina Apparaat).
+sdrb.tcp.state,rtl_tcp server: {state},rtl_tcp-server: {state}
+sdrb.tcp.connected,connected,verbonden
+sdrb.tcp.retrying,"not answering, retrying shortly","reageert niet, binnenkort een nieuwe poging"
+sdrb.tcp.test,"To test the connection use “Test the dongle” in Diagnostics. If the connection drops, Aurora retries by itself.","Gebruik “De dongle testen” onder Diagnose om de verbinding te testen. Valt de verbinding weg, dan probeert Aurora het zelf opnieuw."
+sdrb.grp.multi,Several dongles together,Meerdere dongles tegelijk
+sdrb.multi.enable,"Use several dongles, one per group of bands","Meerdere dongles gebruiken, één per groep banden"
+tip.sdrb.multi.enable,Assign each dongle (by serial number) its bands. Aurora keeps all dongles open and uses the one for the band you are on; the others stay ready. At most 4. Off by default.,Wijs aan elke dongle (op serienummer) zijn banden toe. Aurora houdt alle dongles open en gebruikt die van de band waarop je zit; de andere blijven klaar. Maximaal 4. Standaard uit.
+sdrb.multi.serial,Dongle,Dongle
+tip.sdrb.multi.serial,"The dongle, by serial number. Each dongle must have a different serial number.","De dongle, op serienummer. Elke dongle moet een ander serienummer hebben."
+sdrb.multi.bands,Bands,Banden
+tip.sdrb.multi.bands,The bands received by this dongle. A band goes to one dongle only. On unassigned bands the last dongle stays in use.,De banden die deze dongle ontvangt. Een band gaat naar één dongle. Op niet-toegewezen banden blijft de laatste dongle in gebruik.
+sdrb.multi.state,State,Status
+sdrb.multi.current,in use,in gebruik
+sdrb.multi.ready,ready,klaar
+sdrb.multi.add,Add dongle,Dongle toevoegen
+sdrb.multi.remove,Remove,Verwijderen
+sdrb.multi.tcpOff,"With the rtl_tcp server on, multiple dongles are not used: switch one of the two off.",Met de rtl_tcp-server aan worden meerdere dongles niet gebruikt: zet er een van de twee uit.
+sdrb.multi.cost,"Each extra dongle always reads its samples (USB traffic and a little CPU), but only the one in use demodulates. The CPU of each is shown here.","Elke extra dongle leest altijd zijn samples (USB-verkeer en een beetje CPU), maar alleen de dongle in gebruik demoduleert. De CPU van elk is hier ernaast te zien."
+sdrb.grp.clean,Signal cleaning,Signaalreiniging
+sdrb.clean.nb,Noise blanker (NB),Stoorpulsonderdrukker (NB)
+tip.sdrb.clean.nb,"Removes impulse noise (sparks, motors, electric fences) before the demodulator. More intensity = it also triggers on weaker impulses.","Verwijdert impulsstoringen (vonken, motoren, schrikdraad) vóór de demodulator. Meer intensiteit = hij springt ook aan bij zwakkere pulsen."
+sdrb.clean.nr,Noise reduction (NR),Ruisreductie (NR)
+tip.sdrb.clean.nr,Lowers the background hiss of the audio. Useful on voice; on digital modes it is usually not needed and can worsen decoding of weak signals.,Verlaagt de achtergrondruis van het geluid. Handig bij spraak; bij digitale modi meestal niet nodig en het kan het decoderen van zwakke signalen verslechteren.
+sdrb.clean.notch,Notch filter,Notchfilter
+tip.sdrb.clean.notch,Removes a steady interfering tone (a carrier). Manually you choose frequency and width.,Verwijdert een storende vaste toon (een draaggolf). Handmatig kies je frequentie en breedte.
+sdrb.clean.auto,Automatic notch,Automatische notch
+tip.sdrb.clean.auto,Finds and removes steady tones by itself. Never on digital modes: it would mistake FT8 signals for interference.,Vindt en verwijdert zelf vaste tonen. Nooit op digitale modi: hij zou FT8-signalen voor storing aanzien.
+sdrb.clean.freq,Notch frequency (Hz),Notchfrequentie (Hz)
+tip.sdrb.clean.freq,"The tone to remove, in the audio (100 to 5000 Hz).","De toon die verwijderd moet worden, in het geluid (100 tot 5000 Hz)."
+sdrb.clean.width,Notch width (Hz),Notchbreedte (Hz)
+tip.sdrb.clean.width,How wide the gap is (10 to 1000 Hz). Narrow removes less useful signal.,Hoe breed de opening is (10 tot 1000 Hz). Smal haalt minder bruikbaar signaal weg.
+sdrb.clean.level,Intensity,Intensiteit
+tip.sdrb.clean.level,From 0 (light) to 100 (strong).,Van 0 (licht) tot 100 (sterk).
+sdrb.clean.groups,For the modes,Voor de modi
+tip.sdrb.clean.groups,"In which mode groups it is used: digital (FT8 and similar), voice, others.","In welke modusgroepen hij wordt gebruikt: digitaal (FT8 en dergelijke), spraak, overige."
+sdrb.clean.note,All off by default. On digital modes the decoders work best with the signal as it is: switch cleaning on only if interference covers the signals.,Alles staat standaard uit. Bij digitale modi werken de decoders het best met het signaal zoals het is: zet de reiniging alleen aan als storing de signalen overstemt.
+sdrb.rec.folder,Recordings folder,Map met opnamen
+tip.sdrb.rec.folder,Full path of the folder. Empty = the “sdr-registrazioni” folder in Aurora’s data.,Volledig pad van de map. Leeg = de map “sdr-registrazioni” in de gegevens van Aurora.
+sdrb.rec.folderDefault,Aurora data folder,gegevensmap van Aurora
+sdrb.rec.format,IQ format,IQ-formaat
+tip.sdrb.rec.format,"cu8: 8 bit like the dongle, small files. cf32: 32-bit numbers, files four times larger, read by almost all SDR programs. Next to each file there is a .json with frequency and sample rate.","cu8: 8 bit zoals de dongle, kleine bestanden. cf32: 32-bitgetallen, vier keer grotere bestanden, door bijna alle SDR-programma’s te lezen. Naast elk bestand staat een .json met frequentie en bemonsteringsfrequentie."
+sdrb.rec.maxMb,Maximum size (MB),Maximale grootte (MB)
+sdrb.rec.maxSec,Maximum duration (s),Maximale duur (s)
+tip.sdrb.rec.max,"The recording stops by itself at the first of the two limits, so as not to fill the disk.","De opname stopt vanzelf bij de eerste van de twee grenzen, om de schijf niet vol te laten lopen."
+sdrb.rec.size,One minute of IQ at this sample rate takes about {mb} MB.,Een minuut IQ bij deze bemonstering neemt ongeveer {mb} MB in beslag.
+sdrb.rec.iq,Record IQ,IQ opnemen
+sdrb.rec.audio,Record audio (WAV),Audio opnemen (WAV)
+sdrb.rec.stop,Stop recording,Opname stoppen
+tip.sdrb.rec.start,"IQ: the raw dongle samples, to replay later in Aurora as if it were the dongle. Audio: what you hear, as 48 kHz WAV. Reception must be running.","IQ: de ruwe samples van de dongle, later in Aurora af te spelen alsof het de dongle is. Audio: wat je hoort, als WAV op 48 kHz. De ontvangst moet aan staan."
+sdrb.rec.running,Recording: {file} · {size} · {s} s,Opname bezig: {file} · {size} · {s} s
+sdrb.rec.dropped,The disk cannot keep up: {n} sample blocks lost. Use cu8 or a faster disk.,De schijf kan het niet bijhouden: {n} sampleblokken verloren. Gebruik cu8 of een snellere schijf.
+sdrb.rec.error,The recording stopped: {reason},De opname is gestopt: {reason}
+sdrb.rec.list,Aurora recordings,Opnamen van Aurora
+tip.sdrb.rec.list,Only files created by Aurora in this folder: other files are never touched.,Alleen de bestanden die Aurora in deze map heeft gemaakt: andere bestanden worden nooit aangeraakt.
+sdrb.rec.none,No recordings.,Geen opnamen.
+sdrb.rec.play,Replay,Terugluisteren
+sdrb.rec.playing,"Replaying: {file}. Aurora receives from the file instead of the dongle, on the recorded frequency.","Terugluisteren: {file}. Aurora ontvangt uit het bestand in plaats van van de dongle, op de opgenomen frequentie."
+sdrb.rec.playStop,Back to the dongle,Terug naar de dongle
+sdrb.rec.delete,Delete,Verwijderen
+sdrb.rec.confirm,Delete the file? This cannot be undone.,Het bestand verwijderen? Dit kan niet ongedaan worden gemaakt.
+sdrb.rec.yes,"Yes, delete","Ja, verwijderen"
+sdrb.rec.no,No,Nee
+sdrb.grp.calib,Guided calibration (ppm),Begeleide kalibratie (ppm)
+sdrb.calib.how,"Choose a carrier whose frequency you know well (a time and standard-frequency station, a beacon, a strong AM carrier). Aurora moves the SDR there for a few seconds, measures the error and proposes the correction. The radio is not touched.","Kies een draaggolf waarvan je de frequentie goed kent (een tijd- en normaalfrequentiezender, een baken, een sterke AM-draaggolf). Aurora zet de SDR er een paar seconden op af, meet de fout en stelt de correctie voor. De radio wordt niet aangeraakt."
+sdrb.calib.ref,Known frequency,Bekende frequentie
+tip.sdrb.calib.ref,"The exact carrier frequency, in kHz (for example 10000 for 10 MHz).","De exacte frequentie van de draaggolf, in kHz (bijvoorbeeld 10000 voor 10 MHz)."
+sdrb.calib.measure,Measure,Meten
+sdrb.calib.running,Measuring…,Bezig met meten…
+tip.sdrb.calib.measure,"Takes about three seconds. Not possible during transmission, replay or an IQ recording.","Duurt ongeveer drie seconden. Niet mogelijk tijdens zenden, terugluisteren of een IQ-opname."
+sdrb.calib.result,Measured error: {err} ppm (signal {snr} dB above noise). Proposed correction: {ppm} ppm.,Gemeten fout: {err} ppm (signaal {snr} dB boven de ruis). Voorgestelde correctie: {ppm} ppm.
+sdrb.calib.apply,Apply {ppm} ppm,{ppm} ppm toepassen
+sdrb.calib.undo,Undo (back to {ppm} ppm),Ongedaan maken (terug naar {ppm} ppm)
+sdrb.calib.notFound,"Carrier not found: check the frequency, the antenna and that the station is on the air.","Draaggolf niet gevonden: controleer de frequentie, de antenne en of het station aan het zenden is."
+sdrb.grp.split,"Receive with the SDR, transmit with the radio","Ik ontvang met de SDR, ik zend met de radio"
+sdrb.split.enable,On,Aan
+tip.sdrb.split.enable,The SDR follows the radio frequency (plus the shift) and Aurora decodes from the SDR; for transmission the radio is used. The SDR never writes anything to the radio. Off by default.,De SDR volgt de frequentie van de radio (plus de verschuiving) en Aurora decodeert vanaf de SDR; om te zenden wordt de radio gebruikt. De SDR schrijft nooit iets naar de radio. Standaard uit.
+sdrb.split.shift,Shift,Verschuiving
+tip.sdrb.split.shift,"Hz to add to the radio frequency, for example for a converter or to correct a difference. Usually 0.","Hz die bij de frequentie van de radio worden opgeteld, bijvoorbeeld voor een converter of om een verschil te corrigeren. Meestal 0."
+sdrb.split.mute,Silence during transmission,Stilte tijdens het zenden
+tip.sdrb.split.mute,During transmission waterfall and decoders receive silence instead of the SDR audio (which would hear your own signal).,Tijdens het zenden krijgen waterval en decoders stilte in plaats van het SDR-geluid (dat je eigen signaal zou horen).
+sdrb.split.warn,"Mind the antenna: if the dongle is on the same antenna as the radio or close to it, transmission destroys it. You need a switching relay or suitable protection.","Let op de antenne: zit de dongle op dezelfde antenne als de radio of er vlakbij, dan vernietigt het zenden hem. Je hebt een schakelrelais of passende bescherming nodig."
+sdrb.split.note,During transmission the SDR tuning stays still and resumes at the end of the transmission. Memories and scanning are not used with this option.,Tijdens het zenden blijft de afstemming van de SDR stilstaan en gaat na het zenden verder. Geheugens en scannen worden met deze optie niet gebruikt.
+sdrb.split.muted,Transmitting: SDR audio silenced.,Zendt: SDR-geluid gedempt.
+sdrb.grp.memories,Memories and scanning,Geheugens en scannen
+sdrb.mem.following,The SDR follows Aurora’s frequency and mode.,De SDR volgt de frequentie en modus van Aurora.
+sdrb.mem.onMemory,The SDR is on a memory: the radio does not change. “Follow the station” to go back.,De SDR staat op een geheugen: de radio verandert niet. “De zender volgen” om terug te keren.
+sdrb.mem.other,The SDR frequency is now set by replay or calibration.,De frequentie van de SDR wordt nu bepaald door het terugluisteren of de kalibratie.
+sdrb.mem.none,No memories. “Add memory” saves the current frequency.,Geen geheugens. “Geheugen toevoegen” bewaart de huidige frequentie.
+sdrb.mem.freq,Frequency,Frequentie
+tip.sdrb.mem.freq,"In kHz, from 100 kHz to 1766 MHz.","In kHz, van 100 kHz tot 1766 MHz."
+sdrb.mem.mode,Mode,Modus
+sdrb.mem.tune,Listen,Beluisteren
+sdrb.mem.add,Add memory,Geheugen toevoegen
+sdrb.mem.follow,Follow the station,De zender volgen
+sdrb.scan.start,Start scanning,Scannen starten
+sdrb.scan.stop,Stop scanning,Scannen stoppen
+tip.sdrb.scan.start,"Moves from one memory to the next. It stops by itself when you transmit, switch the SDR off or close the input. It changes only the SDR frequency, never the radio’s.","Gaat van het ene geheugen naar het volgende. Stopt vanzelf als je zendt, de SDR uitzet of de ingang sluit. Verandert alleen de frequentie van de SDR, nooit die van de radio."
+sdrb.scan.on,Scanning.,Scannen bezig.
+sdrb.scan.signal,Scanning stopped on a signal.,Scannen gestopt op een signaal.
+sdrb.scan.dwell,Dwell on each memory,Pauze op elk geheugen
+tip.sdrb.scan.dwell,How many seconds it stays on each memory (0.5 to 60).,"Hoeveel seconden hij op elk geheugen blijft (0,5 tot 60)."
+sdrb.scan.squelch,Stop on signal,Stoppen op het signaal
+tip.sdrb.scan.squelch,"Stays on the memory as long as the signal is above the threshold, then moves on after the wait.",Blijft op het geheugen zolang het signaal boven de drempel ligt en gaat na de wachttijd verder.
+tip.sdrb.scan.level,The signal threshold in the channel (dBFS). Look at “Signal now” to choose it.,De signaaldrempel in het kanaal (dBFS). Kijk naar “Signaal nu” om hem te kiezen.
+sdrb.scan.hold,Wait after the signal,Wachttijd na het signaal
+tip.sdrb.scan.hold,Seconds to wait after the signal ends before moving to the next memory.,Seconden wachten na het einde van het signaal voordat naar het volgende geheugen wordt gegaan.
+sdrb.scan.now,Signal now,Signaal nu
+sdrb.scan.splitOff,"With “Receive with the SDR, transmit with the radio” on, memories and scanning are idle.","Met “Ik ontvang met de SDR, ik zend met de radio” aan staan geheugens en scannen stil."
+sdrb.scan.note,"Memories and scanning change only the SDR frequency: radio, Aurora’s frequency and transmission do not change.","Geheugens en scannen veranderen alleen de frequentie van de SDR: radio, frequentie van Aurora en zenden veranderen niet."
+sdrb.err.notch,"Notch: frequency 100 to 5000 Hz, width 10 to 1000 Hz, intensity 0 to 100.","Notch: frequentie 100 tot 5000 Hz, breedte 10 tot 1000 Hz, intensiteit 0 tot 100."
+sdrb.err.notchAuto,The automatic notch is not used on digital modes.,De automatische notch wordt niet gebruikt op digitale modi.
+sdrb.err.tcp,rtl_tcp: enter a valid address and a port from 1 to 65535.,rtl_tcp: voer een geldig adres en een poort van 1 tot 65535 in.
+sdrb.err.multi,"Several dongles: at most 4, each with a different serial number and at least one band, each band to one dongle only, not together with rtl_tcp.","Meerdere dongles: maximaal 4, elk met een ander serienummer en minstens één band, elke band naar één dongle, niet samen met rtl_tcp."
+sdrb.err.recording,"Recording: folder with a full path, 1 to 20000 MB, 1 to 3600 seconds.","Opname: map met volledig pad, 1 tot 20000 MB, 1 tot 3600 seconden."
+sdrb.err.shift,Invalid shift.,Ongeldige verschuiving.
+sdrb.err.memory,"Memories: at most 100, frequency 100 kHz to 1766 MHz, short name, mode from the list.","Geheugens: maximaal 100, frequentie 100 kHz tot 1766 MHz, korte naam, modus uit de lijst."
+sdrb.err.scanner,"Scanning: dwell 0.5 to 60 s, wait 0 to 30 s, threshold within limits.","Scannen: pauze 0,5 tot 60 s, wachttijd 0 tot 30 s, drempel binnen de grenzen."
+sdrb.why.sdr_off,The SDR is off (Activation).,De SDR staat uit (Activering).
+sdrb.why.no_receiver,Reception must be running: choose the RTL-SDR input in Audio and start.,De ontvangst moet aan staan: kies bij Audio de RTL-SDR-ingang en start.
+sdrb.why.busy,"Another operation is already running (recording, measurement or scanning).","Er loopt al een andere bewerking (opname, meting of scannen)."
+sdrb.why.playback,Not during replay: go back to the dongle first.,Niet tijdens het terugluisteren: ga eerst terug naar de dongle.
+sdrb.why.transmitting,Not during transmission.,Niet tijdens het zenden.
+sdrb.why.rx_split,"Not with “Receive with the SDR, transmit with the radio” on.","Niet met “Ik ontvang met de SDR, ik zend met de radio” aan."
+sdrb.why.no_memories,No memories saved.,Geen geheugens opgeslagen.
+sdrb.why.not_found,File not found.,Bestand niet gevonden.
+sdrb.why.in_use,The file is in use (recording or replay).,Het bestand is in gebruik (opname of terugluisteren).
+sdrb.why.bad_file,The file cannot be replayed (description missing or invalid).,Het bestand kan niet worden teruggeluisterd (beschrijving ontbreekt of is ongeldig).
+sdrb.why.no_folder,No folder for recordings.,Geen map voor de opnamen.
+sdrb.why.no_input,The RTL-SDR input is not open (Settings › Audio).,De RTL-SDR-ingang is niet geopend (Instellingen › Audio).
+sdrb.why.no_samples,No samples received during the measurement.,Tijdens de meting zijn geen samples ontvangen.
+sdrb.why.other,Failed: {reason},Mislukt: {reason}
 auto.title,Automation,Automatisering
 auto.unavailable,Automation is not available on this Aurora.,Automatisering is niet beschikbaar in deze Aurora.
 auto.status,Status,Status
@@ -9208,6 +9347,16 @@ t.u6x35bhvcr,"[[sdrb.pg.diag]]: the dongle state (updated every second), the inp
 t.1c0vemtbslz,"[[sdrb.pg.diag]] · [[rtl.grp.test]]: “[[rtl.test.run]]” runs the step-by-step test (found, opens, samples, level). With the receiver on it uses its readings; otherwise it opens the dongle for a second.","[[sdrb.pg.diag]] · [[rtl.grp.test]]: “[[rtl.test.run]]” doet de test stap voor stap (gevonden, opent, samples, niveau). Staat de ontvanger aan, dan gebruikt hij diens metingen; anders opent hij de dongle een seconde."
 t.1t3qppo31z8,"[[sdrb.pg.diag]] · [[sdrb.grp.report]]: “[[sdrb.report]]” sends the assistance package with the SDR section (state, driver version, dongle, recent errors), without personal data (callsign, locator, passwords, names given to dongles), and gives you a code: write it in the GitHub issue together with the dongle model, the system, what you did and what happened. “[[sdrb.bundle]]” opens Assistance with the full package.","[[sdrb.pg.diag]] · [[sdrb.grp.report]]: “[[sdrb.report]]” verstuurt het hulppakket met het SDR-gedeelte (status, driverversie, dongle, recente fouten), zonder persoonlijke gegevens (roepletters, locator, wachtwoorden, namen die aan dongles zijn gegeven), en geeft je een code: schrijf die in de melding op GitHub, samen met het dongle-model, het systeem, wat je deed en wat er gebeurde. “[[sdrb.bundle]]” opent Ondersteuning met het volledige pakket."
 t.1e35gkapi5n,"[[sdrb.pg.help]]: what the SDR is, the invitation to try it, the “[[sdrb.guide]]” button and the driver steps for your system (Zadig on Windows, dvb module on Linux), the same as at first start.","[[sdrb.pg.help]]: wat de SDR is, de uitnodiging om hem uit te proberen, de knop “[[sdrb.guide]]” en de stappen voor de driver van jouw systeem (Zadig op Windows, dvb-module op Linux), dezelfde als bij de eerste start."
+t.29ct2acmqzn,"SDR (beta): network, several dongles, cleaning, recording, calibration, memories","SDR (beta): netwerk, meerdere dongles, reiniging, opname, kalibratie, geheugens"
+t.kd68bdvhxr,"These extra functions are all off from the factory and are set only from the PC, in [[nav.settings]] › [[sdrb.fam]]. They have been tried only with fake dongles and a fake rtl_tcp server: never with real dongles, a real network or a real radio. If something goes wrong, press “[[sdrb.report]]” in [[sdrb.pg.diag]]: the report contains no folders, no rtl_tcp addresses and no memory names.","Deze extra functies staan allemaal af fabriek uit en worden alleen op de pc ingesteld, in [[nav.settings]] › [[sdrb.fam]]. Ze zijn alleen getest met nepdongles en een nep-rtl_tcp-server: nooit met echte dongles, een echt netwerk of een echte radio. Gaat er iets mis, klik dan op “[[sdrb.report]]” in [[sdrb.pg.diag]]: het rapport bevat geen mappen, geen rtl_tcp-adressen en geen namen van geheugens."
+t.bzrjl0dfvn,"Warning: with “Receive with the SDR, transmit with the radio”, if the dongle is on the same antenna as the radio or close to it, transmitting destroys it. You need a changeover relay or other protection. Also, rtl_tcp has no password and no encryption: use it only on your home network, never open to the Internet.","Let op: bij “Ik ontvang met de SDR, ik zend met de radio” wordt de dongle door het zenden vernield als hij op dezelfde antenne als de radio zit of er dichtbij. Je hebt een omschakelrelais of een andere bescherming nodig. Bovendien heeft rtl_tcp geen wachtwoord en geen versleuteling: gebruik het alleen op je thuisnetwerk, nooit open naar internet."
+t.22m413sqzsy,[[sdrb.pg.device]] › “[[sdrb.grp.tcp]]”: use a dongle plugged into another computer on the network that runs rtl_tcp. Write the address and the port (usually 1234) and a name. The demodulator is the same; if the connection drops Aurora reconnects by itself. To test it use “[[rtl.test.run]]” in [[sdrb.pg.diag]]. The network bandwidth is about 38 Mbit/s at 2.4 Msps (2 bytes per sample): with a weak Wi-Fi lower the sample rate.,"[[sdrb.pg.device]] › “[[sdrb.grp.tcp]]”: gebruik een dongle in een andere computer op het netwerk waarop rtl_tcp draait. Vul het adres, de poort (meestal 1234) en een naam in. De demodulator is dezelfde; valt de verbinding weg, dan verbindt Aurora zich vanzelf opnieuw. Om het te testen gebruik je “[[rtl.test.run]]” in [[sdrb.pg.diag]]. De netwerkbandbreedte is ongeveer 38 Mbit/s bij 2,4 Msps (2 bytes per sample): bij zwak wifi verlaag je de samplefrequentie."
+t.24xntkblvrr,"[[sdrb.pg.device]] › “[[sdrb.grp.multi]]”: up to 4 dongles, each one (recognised by its serial number, which must be different for all) with its own bands, from 160 m to 70 cm; a band can belong to only one dongle. Aurora keeps them all open and uses the one for the current band; the others only read, and this costs USB traffic and a little CPU (shown for each one). It is not used together with rtl_tcp.","[[sdrb.pg.device]] › “[[sdrb.grp.multi]]”: maximaal 4 dongles, elk (herkend aan het serienummer, dat bij alle verschillend moet zijn) met zijn eigen banden, van 160 m tot 70 cm; een band kan maar bij één dongle horen. Aurora houdt ze allemaal open en gebruikt die van de huidige band; de andere lezen alleen, en dat kost USB-verkeer en wat CPU (per dongle getoond). Niet te gebruiken samen met rtl_tcp."
+t.bl3c81kusk,"[[sdrb.pg.modes]] › “[[sdrb.grp.clean]]”: impulse noise blanker (NB, before the demodulator), noise reduction (NR, on the audio), manual notch filter (frequency 100 to 5000 Hz, width 10 to 1000 Hz) or automatic. Intensity from 0 to 100 and a choice of mode groups (digital, voice, others; by default voice and others). The automatic notch is never used on digital modes. On digital modes the advice is to leave everything off.","[[sdrb.pg.modes]] › “[[sdrb.grp.clean]]”: onderdrukker van impulsstoringen (NB, vóór de demodulator), ruisonderdrukking (NR, op het audiosignaal), handmatig notchfilter (frequentie 100 tot 5000 Hz, breedte 10 tot 1000 Hz) of automatisch. Intensiteit van 0 tot 100 en een keuze van modegroepen (digitaal, spraak, overige; standaard spraak en overige). De automatische notch wordt nooit bij digitale modes gebruikt. Bij digitale modes is het advies alles uit te laten."
+t.11thcor00ux,"[[sdrb.pg.audio]] › “[[sdrb.grp.recording]]”: records the IQ (cu8 8-bit or cf32, with a .json file next to it holding frequency and sample rate) or the audio (WAV at 48 kHz). You can set a limit on size (MB) and duration (s) and choose the folder (empty = “sdr-registrazioni” in Aurora’s data). The list shows only the files created by Aurora. “[[sdrb.rec.play]]” plays an IQ file as if it were the dongle (on the recorded frequency), “[[sdrb.rec.playStop]]” goes back to the dongle. “[[sdrb.rec.delete]]” asks for confirmation and cannot be undone.","[[sdrb.pg.audio]] › “[[sdrb.grp.recording]]”: neemt het IQ-signaal op (cu8 8-bit of cf32, met ernaast een .json-bestand met frequentie en samplefrequentie) of het audiosignaal (WAV op 48 kHz). Je kunt een limiet stellen aan grootte (MB) en duur (s) en de map kiezen (leeg = “sdr-registrazioni” in de gegevens van Aurora). De lijst toont alleen de bestanden die Aurora heeft gemaakt. “[[sdrb.rec.play]]” speelt een IQ-bestand af alsof het de dongle was (op de opgenomen frequentie), “[[sdrb.rec.playStop]]” gaat terug naar de dongle. “[[sdrb.rec.delete]]” vraagt om bevestiging en kan niet ongedaan worden gemaakt."
+t.27s0zmdh9r7,"[[sdrb.pg.tuning]] › “[[sdrb.grp.calib]]”: write a known frequency (a time and frequency standard station, a beacon, a strong AM carrier) and press “[[sdrb.calib.measure]]”. The measurement takes about 3 seconds: the SDR goes to that frequency and then comes back, the radio is not touched. Aurora shows the error and the suggested correction: “Apply” accepts it, “Undo” goes back to the previous value. It cannot be done during transmission, replay or IQ recording.","[[sdrb.pg.tuning]] › “[[sdrb.grp.calib]]”: vul een bekende frequentie in (een tijd- en frequentiestandaardzender, een baken, een sterke AM-draaggolf) en klik op “[[sdrb.calib.measure]]”. De meting duurt ongeveer 3 seconden: de SDR gaat naar die frequentie en komt daarna terug, de radio wordt niet aangeraakt. Aurora toont de fout en de voorgestelde correctie: “Toepassen” neemt die over, “Ongedaan maken” gaat terug naar de vorige waarde. Niet mogelijk tijdens zenden, terugluisteren of IQ-opname."
+t.11zns1dojro,"[[sdrb.pg.tuning]] › “[[sdrb.grp.split]]”: the SDR follows the radio’s frequency plus a shift in Hz. While transmitting the SDR tuning stays still and, with “[[sdrb.split.mute]]” (on by default), the waterfall and decoders receive silence. The SDR never writes anything to the radio.",[[sdrb.pg.tuning]] › “[[sdrb.grp.split]]”: de SDR volgt de frequentie van de radio plus een verschuiving in Hz. Tijdens het zenden blijft de afstemming van de SDR staan en met “[[sdrb.split.mute]]” (standaard aan) krijgen waterval en decoders stilte. De SDR schrijft nooit iets naar de radio.
+t.tayysd6g59,"[[sdrb.pg.tuning]] › “[[sdrb.grp.memories]]”: memories with name, frequency and mode (USB, LSB, AM, FM, WFM, CW, FT8). “[[sdrb.mem.tune]]” takes the SDR to a memory, “[[sdrb.mem.follow]]” makes it follow Aurora again. Scanning stops on each memory for 0.5 to 60 s; with “[[sdrb.scan.squelch]]” it stops on the signal (threshold in dBFS and wait after the signal). They change only the SDR’s frequency, never the radio’s. Scanning stops by itself while transmitting, with the SDR off or with the input closed, and is not used with “[[sdrb.grp.split]]”.","[[sdrb.pg.tuning]] › “[[sdrb.grp.memories]]”: geheugens met naam, frequentie en mode (USB, LSB, AM, FM, WFM, CW, FT8). “[[sdrb.mem.tune]]” brengt de SDR naar een geheugen, “[[sdrb.mem.follow]]” laat hem weer Aurora volgen. Het scannen blijft 0,5 tot 60 s op elk geheugen staan; met “[[sdrb.scan.squelch]]” stopt het op het signaal (drempel in dBFS en wachttijd na het signaal). Ze veranderen alleen de frequentie van de SDR, nooit die van de radio. Het scannen stopt vanzelf tijdens het zenden, met de SDR uit of met de ingang gesloten, en wordt niet gebruikt met “[[sdrb.grp.split]]”."
 t.s0mzucgzhn,"RTL-SDR: dongles, normal things and limits","RTL-SDR: dongles, normale dingen en beperkingen"
 t.1gbxxrilido,"Which dongle: the RTL-SDR Blog V4 is the easiest (short waves with its HF upconverter, precise crystal, bias-T). The V3 is fine, but below 28.8 MHz it uses direct sampling: less sensitive and more disturbed by strong signals. Generic dongles with an R820T only work on VHF and UHF and often have an imprecise crystal (ppm correction needed).","Welke dongle: de RTL-SDR Blog V4 is het handigst (korte golf met zijn HF-upconverter, nauwkeurig kwarts, bias-T). De V3 is prima, maar onder 28,8 MHz gebruikt hij directe sampling: minder gevoelig en meer last van sterke signalen. Generieke dongles met een R820T werken alleen op VHF en UHF en hebben vaak een onnauwkeurig kwarts (ppm-correctie nodig)."
 t.1hiy5zyiaa1,"Normal: the dongle only receives. To transmit you always need the radio, connected as usual (audio output and CAT).","Normaal: de dongle ontvangt alleen. Om te zenden heb je altijd de radio nodig, aangesloten zoals gewoonlijk (audio-uitgang en CAT)."
@@ -10075,7 +10224,7 @@ t.1fb7cupsawc,The Guide explains when Split skips “Stop Tx if the DX answers s
 t.12t7pr3nyjx,Windows: no false “crash” packages,Windows: geen valse “crash”-pakketten meer
 t.1iyxvmivu3k,"Programs started by Aurora no longer write to its error log, so no false “crash” packages appear; a failed stop of a process is written to the log.","Programma’s die Aurora start schrijven niet meer in zijn foutlogboek, dus er ontstaan geen valse “crash”-pakketten; een mislukte stop van een proces wordt in het logboek genoteerd."
 t.1qipocn839i,RTL-SDR SDR (beta),SDR met RTL-SDR (beta)
-t.2g7i6lt094t,"With an RTL-SDR dongle connected to the PC, Aurora can receive by itself, without a radio: the dongle follows frequency and mode and feeds the waterfall and decoders. It is a feature in testing (beta) and off from the factory: turn it on in Settings › SDR (beta) › Activation with “Enable SDR (beta)”; when off, Aurora does not look for dongles and uses no CPU. Give it a try: if something goes wrong, press “Send SDR report” (Diagnostics) and open an issue on GitHub with the code you get.","Met een RTL-SDR-dongle die op de pc is aangesloten kan Aurora zelfstandig ontvangen, zonder radio: de dongle volgt frequentie en modus en voedt waterval en decoders. Het is een functie in test (beta) en af fabriek uit: je zet hem aan bij Instellingen › SDR (beta) › Activering met “SDR inschakelen (beta)”; zolang hij uit is zoekt Aurora geen dongles en gebruikt geen CPU. Probeer hem uit: gaat er iets mis, druk dan op “SDR-rapport verzenden” (Diagnose) en open een melding op GitHub met de code die je krijgt."
+t.1ttmmkdcn8u,"With an RTL-SDR dongle connected to the PC, Aurora can receive by itself, without a radio: the dongle follows frequency and mode and feeds the waterfall and decoders. It is a feature in testing (beta) and off from the factory: turn it on in Settings › SDR (beta) › Activation with “Enable SDR (beta)”; when off, Aurora does not look for dongles and uses no CPU. New, also off from the factory and PC only: rtl_tcp server on the network, up to 4 dongles together, signal cleaning (NB, NR, notch), recording and replay of IQ and audio, guided calibration in ppm, “receive with the SDR, transmit with the radio” (warning: a dongle on the same antenna is destroyed when transmitting), memories and scanning. Tried only with fake dongles and a fake server, never with real hardware. Give it a try: if something goes wrong, press “Send SDR report” (Diagnostics) and open an issue on GitHub with the code you get.","Met een RTL-SDR-dongle op de pc kan Aurora helemaal zelf ontvangen, zonder radio: de dongle volgt frequentie en mode en voedt de waterval en de decoders. Het is een functie in test (beta) en af fabriek uit: je zet hem aan in Instellingen › SDR (beta) › Activering met “SDR inschakelen (beta)”; uit zoekt Aurora geen dongles en gebruikt het geen CPU. Nieuw, ook af fabriek uit en alleen op de pc: rtl_tcp-server op het netwerk, tot 4 dongles tegelijk, signaalreiniging (NB, NR, notch), opname en terugluisteren van IQ en audio, begeleide kalibratie in ppm, “ik ontvang met de SDR, ik zend met de radio” (let op: een dongle op dezelfde antenne wordt bij het zenden vernield), geheugens en scannen. Alleen getest met nepdongles en een nepserver, nooit met echte hardware. Probeer het uit: gaat er iets mis, klik dan op “SDR-rapport verzenden” (Diagnose) en open een melding op GitHub met de code die je krijgt."
 t.v68amzrc7k,your callsign,je roepnaam
 t.dw2fq6eg5o,"your callsign without /P, /M...","je roepnaam zonder /P, /M..."
 t.klukfbk9vr,your name,je naam

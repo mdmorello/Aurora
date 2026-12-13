@@ -1358,6 +1358,72 @@ export interface SdrStatus {
   monitor?: string | null;
   monitor_error?: string | null;
   sample_rate?: number;
+  /** Piu' chiavette: lo stato di ognuna (vuoto con una sola). */
+  receivers?: SdrReceiver[];
+  /** Chi decide la frequenza adesso. */
+  tuning?: SdrTuning;
+  /** La memoria in uso (indice). */
+  memory?: number | null;
+  /** La scansione e' ferma su un segnale. */
+  scan_on_signal?: boolean;
+  recording?: SdrRecStatus | null;
+  recording_error?: string | null;
+  /** La registrazione in riascolto. */
+  playback?: string | null;
+  /** Potenza del canale demodulato (dBFS). */
+  channel_dbfs?: number | null;
+  /** Campioni al secondo arrivati davvero (misura ogni 5 s). */
+  rate_in?: number | null;
+  /** «Ricevo con l'SDR, trasmetto con la radio» acceso. */
+  rx_split?: boolean;
+  /** In trasmissione l'audio dell'SDR e' sostituito dal silenzio. */
+  tx_muted?: boolean;
+  /** La sorgente e' un server rtl_tcp. */
+  network?: boolean;
+}
+
+export type SdrTuning = 'station' | 'memory' | 'scan' | 'playback' | 'calibration';
+
+export interface SdrReceiver {
+  serial: string;
+  label: string | null;
+  bands: string[];
+  state: SdrState;
+  current: boolean;
+  level_dbfs: number | null;
+  cpu_pct: number | null;
+  message: string | null;
+}
+
+export interface SdrRecStatus {
+  kind: 'iq' | 'audio';
+  file: string;
+  bytes: number;
+  seconds: number;
+  dropped: number;
+}
+
+export interface SdrRecordingFile {
+  name: string;
+  kind: 'iq' | 'audio';
+  format: string;
+  bytes: number;
+  seconds: number;
+  sample_rate: number;
+  center_hz: number;
+  dial_hz: number;
+  mode: string;
+  created_ms: number;
+}
+
+export interface SdrCalibration {
+  reference_hz: number;
+  measured_hz: number;
+  error_ppm: number;
+  snr_db: number;
+  found: boolean;
+  current_ppm: number;
+  suggested_ppm: number;
 }
 
 export interface SdrErrorEntry {
@@ -1418,6 +1484,42 @@ export interface SdrSettings {
   /** Guadagno fisso dell'audio dove l'AGC e' spento. */
   digital_gain_db: number;
   groups: Record<SdrGroupId, SdrModeGroup>;
+  /** Pulizia del segnale, spenta di base. */
+  clean: SdrClean;
+  /** Un server rtl_tcp al posto della chiavetta USB. */
+  rtl_tcp: { enabled: boolean; host: string; port: number; name: string };
+  /** Piu' chiavette insieme, una per banda o gruppo di bande. */
+  multi: { enabled: boolean; assignments: SdrAssign[] };
+  recording: { folder: string | null; iq_format: 'cu8' | 'cf32'; max_mb: number; max_seconds: number };
+  /** Ricevo con l'SDR, trasmetto con la radio. */
+  rx_split: { enabled: boolean; shift_hz: number; mute_tx: boolean };
+  memories: SdrMemory[];
+  scanner: { dwell_ms: number; squelch_stop: boolean; squelch_db: number; hold_ms: number };
+}
+
+export type SdrGroupsOn = Record<SdrGroupId, boolean>;
+
+export interface SdrCleanPart {
+  enabled: boolean;
+  level: number;
+  groups: SdrGroupsOn;
+}
+
+export interface SdrClean {
+  nb: SdrCleanPart;
+  nr: SdrCleanPart;
+  notch: { enabled: boolean; auto: boolean; freq_hz: number; width_hz: number; level: number; groups: SdrGroupsOn };
+}
+
+export interface SdrAssign {
+  serial: string;
+  bands: string[];
+}
+
+export interface SdrMemory {
+  name: string;
+  freq_hz: number;
+  mode: string;
 }
 
 export interface SdrSettingsDoc {
@@ -1474,6 +1576,36 @@ export async function postSdrRun(run: boolean): Promise<SdrStatus> {
 /** «Invia rapporto SDR»: il pacchetto senza dati personali con la sezione SDR; ritorna il codice breve. */
 export async function postSdrReport(): Promise<{ ok: boolean; code: string }> {
   return (await (await request('/sdr/report', { method: 'POST' })).json()) as { ok: boolean; code: string };
+}
+
+/** Avvia o ferma una registrazione: `iq` (campioni grezzi) o `audio` (WAV). Solo da questo PC. */
+export async function postSdrRecord(kind: 'iq' | 'audio', run: boolean): Promise<SdrStatus> {
+  return (await (await request('/sdr/record', { ...jsonInit({ kind, run }), method: 'POST' })).json()) as SdrStatus;
+}
+
+/** Le registrazioni fatte da Aurora nella cartella scelta. */
+export async function getSdrRecordings(): Promise<SdrRecordingFile[]> {
+  return ((await (await request('/sdr/recordings')).json()) as { files: SdrRecordingFile[] }).files;
+}
+
+/** Cancella una registrazione fatta da Aurora. */
+export async function deleteSdrRecording(name: string): Promise<void> {
+  await request(`/sdr/recordings/${encodeURIComponent(name)}`, { method: 'DELETE' });
+}
+
+/** Riascolta una registrazione IQ come sorgente; `null` torna alla chiavetta. */
+export async function postSdrPlayback(name: string | null): Promise<SdrStatus> {
+  return (await (await request('/sdr/playback', { ...jsonInit({ name }), method: 'POST' })).json()) as SdrStatus;
+}
+
+/** Taratura dei ppm: misura una portante nota (qualche secondo) e propone la correzione. */
+export async function postSdrCalibrate(reference_hz: number, seconds = 3): Promise<SdrCalibration> {
+  return (await (await request('/sdr/calibrate', { ...jsonInit({ reference_hz, seconds }), method: 'POST' })).json()) as SdrCalibration;
+}
+
+/** Memorie e scansione: `start`, `stop`, `tune` (con l'indice), `follow` (torna alla stazione). */
+export async function postSdrScanner(action: 'start' | 'stop' | 'tune' | 'follow', index?: number): Promise<SdrStatus> {
+  return (await (await request('/sdr/scanner', { ...jsonInit({ action, index: index ?? null }), method: 'POST' })).json()) as SdrStatus;
 }
 
 /** Apre i dispositivi nuovi, li applica e salva solo cio' che e' riuscito. */

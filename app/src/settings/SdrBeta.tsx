@@ -40,6 +40,7 @@ import {
 } from '../lib/rtlsdr';
 import { Check } from './common';
 import { Actions, Cell, Cells, Field, Group, Help, Message, Page } from './layout';
+import { CalibrationGroup, CleanGroup, MemoriesGroup, MultiGroup, RecordingGroup, SplitGroup, TcpGroup } from './SdrBetaExtra';
 import { sdrStatusText } from './SdrStatusLine';
 import { useAutosave } from './useAutosave';
 
@@ -430,6 +431,8 @@ export function SdrDevicePage() {
               <Message kind={s.bias_tee ? 'alert' : 'muted'}>{t('rtl.bias.warn')}</Message>
               <ResetSection sdr={sdr} section="device" />
             </Group>
+            <TcpGroup t={t} s={s} set={set} errors={errors} status={status} />
+            <MultiGroup t={t} s={s} set={set} errors={errors} status={status} dongles={dongles} />
           </>
         );
       }}
@@ -645,6 +648,7 @@ export function SdrModesPage() {
               {s.fm.wide && Math.abs(s.offset_hz) > offsetLimitHz(s.sample_rate, true) ? <Message kind="alert">{t('sdrb.fm.wideOffset')}</Message> : null}
               <ResetSection sdr={sdr} section="modes" />
             </Group>
+            <CleanGroup t={t} s={s} set={set} errors={errors} status={undefined} />
           </>
         );
       }}
@@ -702,9 +706,7 @@ export function SdrAudioPage() {
               <Message kind="muted">{t('sdrb.monitor.mute')}</Message>
               <ResetSection sdr={sdr} section="audio" />
             </Group>
-            <Group title={t('sdrb.grp.recording')}>
-              <Message kind="muted">{t('sdrb.later')}</Message>
-            </Group>
+            <RecordingGroup t={t} s={s} set={set} errors={errors} status={status} />
           </>
         );
       }}
@@ -751,9 +753,9 @@ export function SdrTuningPage() {
               <Message kind="muted">{t('rtl.limits')}</Message>
               <ResetSection sdr={sdr} section="tuning" />
             </Group>
-            <Group title={t('sdrb.grp.more')}>
-              <Message kind="muted">{t('sdrb.later')}</Message>
-            </Group>
+            <CalibrationGroup t={t} s={s} set={set} errors={errors} status={status} />
+            <SplitGroup t={t} s={s} set={set} errors={errors} status={status} />
+            <MemoriesGroup t={t} s={s} set={set} errors={errors} status={status} />
           </>
         );
       }}

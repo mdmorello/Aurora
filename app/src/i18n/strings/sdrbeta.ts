@@ -363,16 +363,7 @@ export const sdrBetaStrings = {
     'Durante a transmissão a escuta cala-se sozinha.',
   ],
   'sdrb.grp.recording': ['Registrazione', 'Recording', 'Aufnahme', 'Enregistrement', 'Grabación', 'Gravação'],
-  'sdrb.later': [
-    'In arrivo nelle prossime versioni della beta.',
-    'Coming in the next beta versions.',
-    'Kommt in den nächsten Beta-Versionen.',
-    'Arrive dans les prochaines versions bêta.',
-    'Llegará en las próximas versiones beta.',
-    'Chega nas próximas versões beta.',
-  ],
   'sdrb.grp.tuning': ['Sintonia', 'Tuning', 'Abstimmung', 'Accord', 'Sintonía', 'Sintonia'],
-  'sdrb.grp.more': ['Altro', 'More', 'Weiteres', 'Autre', 'Más', 'Mais'],
   'sdrb.cpu': ['CPU del ricevitore', 'Receiver CPU', 'CPU des Empfängers', 'CPU du récepteur', 'CPU del receptor', 'CPU do recetor'],
   'sdrb.cpu.value': ['{pct}% di un core', '{pct}% of one core', '{pct} % eines Kerns', '{pct} % d’un cœur', '{pct} % de un núcleo', '{pct}% de um núcleo'],
   'tip.sdrb.cpu': [

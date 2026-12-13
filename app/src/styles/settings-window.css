@@ -372,6 +372,13 @@ html.sw-lock,html.sw-lock body{overflow:hidden}
 .sdrb-overload { display: inline-block; padding: 0 6px; border-radius: 4px; border: 1px solid var(--danger); color: var(--danger); font-weight: 800; letter-spacing: .04em; }
 .sdrb-dongle { display: grid; gap: 4px; margin-bottom: 6px; }
 .sdrb-dongle .sx-field { max-width: 26rem; }
+/* SDR (beta), secondo giro: chiavette per banda, scelta dei gruppi, memorie, elenco delle registrazioni */
+.sdrb-assign { padding: 6px 8px; margin-top: 6px; border: 1px solid var(--border); border-radius: 8px; }
+.sdrb-assign--on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.sdrb-bands { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12.5px; margin-top: 4px; }
+.sdrb-band { display: inline-flex; align-items: center; gap: 4px; color: var(--text); }
+.sdrb-row-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sdrb-sub { margin: 10px 0 2px; font-size: 12.5px; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 4px; }
 .sdrb-errors { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; font-size: 12.5px; max-height: 14rem; overflow: auto; }
 @media (max-width: 760px) {
   .rtl-groups-row { grid-template-columns: 1fr; }
@@ -617,3 +624,4 @@ html[data-theme='light'] .sw-l2.sw-on, html[data-theme='light'] .sw-l3.sw-on { b
 .own-token-state--ok { color: var(--ok); }
 .own-token-state--bad, .own-token-state--offline { color: var(--danger); }
 .own-token-state--none, .own-token-state--checking { color: var(--text); font-weight: 400; }
+.sdrb-assign input[type="number"] { width: 9em; }

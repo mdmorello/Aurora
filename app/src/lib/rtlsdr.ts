@@ -21,7 +21,29 @@ export const SDR_LIMITS = {
   bandLowMax: 3000,
   bandHighMax: 6000,
   bandMinWidth: 200,
+  cleanLevel: [0, 100],
+  notchFreq: [100, 5000],
+  notchWidth: [10, 1000],
+  multiMax: 4,
+  recMb: [1, 20_000],
+  recSeconds: [1, 3600],
+  splitShiftHz: 1_000_000_000,
+  memoriesMax: 100,
+  memoryFreqHz: [100_000, 1_766_000_000],
+  scanDwellMs: [500, 60_000],
+  scanHoldMs: [0, 30_000],
+  tcpHostMax: 253,
 } as const;
+
+/** Le bande a cui si assegna una chiavetta (come nel motore). */
+export const SDR_BANDS = ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m', '2m', '70cm'] as const;
+/** I modi di una memoria. */
+export const SDR_MEMORY_MODES = ['USB', 'LSB', 'AM', 'FM', 'WFM', 'CW', 'FT8'] as const;
+
+/** Mbit/s che servono a rtl_tcp con questa frequenza di campionamento (2 byte per campione). */
+export function tcpMbit(rate: number): number {
+  return (rate * 2 * 8) / 1e6;
+}
 
 export const SDR_GROUPS: readonly SdrGroupId[] = ['digital', 'voice', 'other'];
 
@@ -46,15 +68,16 @@ export function resetSection(s: SdrSettings, d: SdrSettings, section: SdrSection
     case 'activation':
       return { ...s, autostart: d.autostart };
     case 'device':
-      return { ...s, serial: d.serial, names: copy(d.names), sample_rate: d.sample_rate, direct_sampling: d.direct_sampling, bias_tee: d.bias_tee };
+      return { ...s, serial: d.serial, names: copy(d.names), sample_rate: d.sample_rate, direct_sampling: d.direct_sampling, bias_tee: d.bias_tee, rtl_tcp: copy(d.rtl_tcp), multi: copy(d.multi) };
     case 'reception':
       return { ...s, gain_db: d.gain_db, digital_gain_db: d.digital_gain_db, agc_times: copy(d.agc_times) };
     case 'modes':
-      return { ...s, groups: copy(d.groups), cw: copy(d.cw), squelch: copy(d.squelch), fm: copy(d.fm) };
+      return { ...s, groups: copy(d.groups), cw: copy(d.cw), squelch: copy(d.squelch), fm: copy(d.fm), clean: copy(d.clean) };
     case 'audio':
-      return { ...s, monitor: copy(d.monitor) };
+      return { ...s, monitor: copy(d.monitor), recording: copy(d.recording) };
     case 'tuning':
-      return { ...s, ppm: d.ppm, offset_hz: d.offset_hz };
+      // le memorie restano: sono dati dell'utente, non impostazioni
+      return { ...s, ppm: d.ppm, offset_hz: d.offset_hz, rx_split: copy(d.rx_split), scanner: copy(d.scanner) };
   }
 }
 
@@ -64,7 +87,75 @@ export interface SdrFieldError {
   vars?: Record<string, string | number>;
 }
 
-export type SdrField = 'gain_db' | 'ppm' | 'offset_hz' | 'digital_gain_db' | `groups.${SdrGroupId}` | 'names' | 'agc_times' | 'cw' | 'squelch' | 'monitor';
+export type SdrField =
+  | 'gain_db'
+  | 'ppm'
+  | 'offset_hz'
+  | 'digital_gain_db'
+  | `groups.${SdrGroupId}`
+  | 'names'
+  | 'agc_times'
+  | 'cw'
+  | 'squelch'
+  | 'monitor'
+  | 'clean.nb'
+  | 'clean.nr'
+  | 'clean.notch'
+  | 'rtl_tcp'
+  | 'multi'
+  | 'recording'
+  | 'rx_split'
+  | 'memories'
+  | 'scanner';
+
+const HOST_CHARS = /^[A-Za-z0-9.\-:_[\]%]+$/;
+
+/** Le voci del secondo giro, controllate come nel motore. */
+function validateMore(s: SdrSettings, out: Partial<Record<SdrField, SdrFieldError>>): void {
+  const L = SDR_LIMITS;
+  const inRange = (v: number, [lo, hi]: readonly [number, number]) => Number.isFinite(v) && v >= lo && v <= hi;
+  const c = s.clean;
+  if (c) {
+    if (!inRange(c.nb.level, L.cleanLevel)) out['clean.nb'] = range(0, 100);
+    if (!inRange(c.nr.level, L.cleanLevel)) out['clean.nr'] = range(0, 100);
+    const n = c.notch;
+    if (!Number.isInteger(n.freq_hz) || !inRange(n.freq_hz, L.notchFreq) || !Number.isInteger(n.width_hz) || !inRange(n.width_hz, L.notchWidth) || !inRange(n.level, L.cleanLevel)) out['clean.notch'] = { key: 'sdrb.err.notch' };
+    else if (n.auto && n.groups.digital) out['clean.notch'] = { key: 'sdrb.err.notchAuto' };
+  }
+  const t = s.rtl_tcp;
+  if (t && t.enabled) {
+    const host = t.host.trim();
+    if (host === '' || host.length > L.tcpHostMax || !HOST_CHARS.test(host) || !(Number.isInteger(t.port) && t.port >= 1 && t.port <= 65535) || t.name.length > L.nameMax) out.rtl_tcp = { key: 'sdrb.err.tcp' };
+  }
+  const m = s.multi;
+  if (m) {
+    const serials = new Set<string>();
+    const bands = new Set<string>();
+    let bad = m.assignments.length > L.multiMax || (m.enabled && (m.assignments.length === 0 || (t?.enabled ?? false)));
+    for (const a of m.assignments) {
+      const serial = a.serial.trim();
+      if (serial === '' || serials.has(serial) || a.bands.length === 0) bad = true;
+      serials.add(serial);
+      for (const b of a.bands) {
+        if (!(SDR_BANDS as readonly string[]).includes(b) || bands.has(b)) bad = true;
+        bands.add(b);
+      }
+    }
+    if (bad) out.multi = { key: 'sdrb.err.multi' };
+  }
+  const r = s.recording;
+  if (r) {
+    const folderOk = r.folder === null || r.folder.trim() === '' || /^([A-Za-z]:[\\/]|[\\/])/.test(r.folder.trim());
+    if (!Number.isInteger(r.max_mb) || !inRange(r.max_mb, L.recMb) || !Number.isInteger(r.max_seconds) || !inRange(r.max_seconds, L.recSeconds) || !folderOk) out.recording = { key: 'sdrb.err.recording' };
+  }
+  if (s.rx_split && !(Number.isInteger(s.rx_split.shift_hz) && Math.abs(s.rx_split.shift_hz) <= L.splitShiftHz)) out.rx_split = { key: 'sdrb.err.shift' };
+  if (s.memories) {
+    const bad = s.memories.length > L.memoriesMax || s.memories.some((mem) => mem.name.length > L.nameMax || !Number.isInteger(mem.freq_hz) || !inRange(mem.freq_hz, L.memoryFreqHz) || !(SDR_MEMORY_MODES as readonly string[]).includes(mem.mode.toUpperCase()));
+    if (bad) out.memories = { key: 'sdrb.err.memory' };
+  }
+  const sc = s.scanner;
+  if (sc && (!Number.isInteger(sc.dwell_ms) || !inRange(sc.dwell_ms, L.scanDwellMs) || !Number.isInteger(sc.hold_ms) || !inRange(sc.hold_ms, L.scanHoldMs) || !inRange(sc.squelch_db, L.squelchDb))) out.scanner = { key: 'sdrb.err.scanner' };
+}
 
 const range = (min: number, max: number): SdrFieldError => ({ key: 'rtl.err.range', vars: { min, max } });
 
@@ -96,6 +187,7 @@ export function validateSdr(s: SdrSettings): Partial<Record<SdrField, SdrFieldEr
     const ok = Number.isInteger(g.low_hz) && Number.isInteger(g.high_hz) && g.low_hz >= 0 && g.low_hz <= L.bandLowMax && g.high_hz <= L.bandHighMax && g.high_hz >= g.low_hz + L.bandMinWidth;
     if (!ok) out[`groups.${id}`] = { key: 'rtl.err.band' };
   }
+  validateMore(s, out);
   return out;
 }
 
