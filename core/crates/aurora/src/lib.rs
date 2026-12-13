@@ -3450,10 +3450,10 @@ pub async fn run(
             tracing::error!("passaggio dell'audio verso l'SSTV non avviato: {e}");
         }
     }
-    // la chiavetta RTL-SDR come ingresso audio (solo con il motore proprio): elenco in un thread, sintonia dallo stato della stazione
+    // la chiavetta RTL-SDR come ingresso audio (solo con il motore proprio; SDR in prova, spento di fabbrica): qui si leggono solo le
+    // impostazioni. Elenco delle chiavette e sintonia partono quando servono, mai con l'SDR spento
     let sdr_manager: Option<Arc<sdr_input::SdrManager>> = engine_settings.as_ref().map(|_| {
         let sdr = sdr_input::SdrManager::system(&config.data_dir);
-        sdr.start_device_scan();
         sdr.follow(&bus.events());
         sdr
     });
@@ -3480,7 +3480,16 @@ pub async fn run(
         _ => state,
     };
     let state = match &sdr_manager {
-        Some(sdr) => state.with_sdr(Arc::clone(sdr) as Arc<dyn remote_api::sdr_api::SdrControl>),
+        Some(sdr) => {
+            // frequenza e modo della stazione per il primo ricevitore; l'uscita della trasmissione, che l'ascolto in cuffia non usa mai
+            let station = state.clone();
+            sdr.set_station_source(Arc::new(move || station.current_status().map(|s| (s.dial_hz, s.mode))));
+            if let Some(audio) = &audio_manager {
+                let audio = Arc::clone(audio);
+                sdr.set_tx_output_source(Arc::new(move || audio.output_name()));
+            }
+            state.with_sdr(Arc::new(sdr_input::SdrHandle(Arc::clone(sdr))) as Arc<dyn remote_api::sdr_api::SdrControl>)
+        }
         None => state,
     };
     // scarico delle conferme da LoTW (pagina «LoTW» delle Impostazioni): solo con le impostazioni del motore proprio, spento di fabbrica

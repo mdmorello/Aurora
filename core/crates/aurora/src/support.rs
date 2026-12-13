@@ -252,6 +252,7 @@ fn info_text(pack: &Pack, ctx: &Context, req: &SupportRequest, now: i64) -> Stri
     let _ = writeln!(s, "Rete di casa: porta {}  mDNS (aurora.local): {}", live["lan"]["port"], live["lan"]["mdns_host"]);
     let _ = writeln!(s, "Dispositivi associati: {}  Accesso senza codice: {}  PC fidato: {}", live["paired_devices"], live["open_access"], live["local_trust"]);
     let _ = writeln!(s, "DX Cluster: {}", live["cluster"]["servers"]);
+    let _ = writeln!(s, "SDR (chiavetta RTL-SDR, in prova): {}", live["sdr"]);
     let _ = writeln!(s, "\nLasciati fuori (dati personali, solo la dimensione): {}", if pack.excluded.is_empty() { "nessuno".to_string() } else { pack.excluded.join(", ") });
     if !pack.notes.is_empty() {
         let _ = writeln!(s, "\nAccorciati o saltati:");

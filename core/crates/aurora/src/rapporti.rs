@@ -1084,6 +1084,12 @@ impl remote_api::ErrorReports for Rapporti {
         self.manda_pacchetto("assistenza")
     }
 
+    fn bundle_send_for(&self, reason: &str) -> Result<Value, String> {
+        // solo motivi noti: il motivo arriva al servizio
+        let motivo = if reason == "sdr" { "sdr" } else { "assistenza" };
+        self.manda_pacchetto(motivo)
+    }
+
     fn crash_dismiss(&self) {
         self.segna_crash_visto();
     }

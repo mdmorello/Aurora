@@ -15,6 +15,8 @@ struct FakeSdr {
     settings: Mutex<SdrSettings>,
     writes: Mutex<Vec<SdrSettings>>,
     tests: Mutex<usize>,
+    scans: Mutex<usize>,
+    running: Mutex<Vec<bool>>,
 }
 
 impl SdrControl for FakeSdr {
@@ -46,6 +48,15 @@ impl SdrControl for FakeSdr {
             live: false,
             message: None,
         }
+    }
+    fn scan(&self) {
+        *self.scans.lock().unwrap() += 1;
+    }
+    fn set_running(&self, run: bool) {
+        self.running.lock().unwrap().push(run);
+    }
+    fn diagnostics(&self) -> serde_json::Value {
+        serde_json::json!({ "driver": "finto" })
     }
 }
 
@@ -81,6 +92,33 @@ async fn reads_the_settings_with_the_defaults() {
     assert_eq!(doc["settings"]["offset_hz"], 50_000);
     assert_eq!(doc["defaults"]["groups"]["voice"]["agc"], "slow");
     assert_eq!(doc["defaults"]["groups"]["digital"]["high_hz"], 4_000);
+    // spento di fabbrica, con i valori di base sicuri delle voci nuove
+    assert_eq!(doc["defaults"]["enabled"], false);
+    assert_eq!(doc["defaults"]["autostart"], true);
+    assert_eq!(doc["defaults"]["sample_rate"], 2_400_000);
+    assert_eq!(doc["defaults"]["direct_sampling"], "auto");
+    assert_eq!(doc["defaults"]["cw"]["enabled"], false);
+    assert_eq!(doc["defaults"]["squelch"]["enabled"], false);
+    assert_eq!(doc["defaults"]["fm"]["wide"], false);
+    assert_eq!(doc["defaults"]["monitor"]["enabled"], false);
+}
+
+#[tokio::test]
+async fn refresh_run_and_report_routes() {
+    let (s, fake) = with_sdr();
+    let cookie = cookie_for(&s);
+    let resp = call(&router(&s), req(Method::POST, "/api/v1/sdr/scan").cookie(&cookie)).await;
+    status_is(&resp, StatusCode::OK);
+    assert_eq!(*fake.scans.lock().unwrap(), 1);
+    let resp = call(&router(&s), req(Method::POST, "/api/v1/sdr/rx").via_loopback().cookie(&cookie).json(r#"{"run": false}"#)).await;
+    status_is(&resp, StatusCode::OK);
+    assert_eq!(*fake.running.lock().unwrap(), vec![false]);
+    let mut remote = req(Method::POST, "/api/v1/sdr/rx").via_loopback().cookie(&cookie).json(r#"{"run": true}"#);
+    remote.peer = axum::extract::ConnectInfo("8.8.8.8:50000".parse().unwrap());
+    status_is(&call(&router(&s), remote).await, StatusCode::FORBIDDEN);
+    // senza il servizio dei rapporti il rapporto SDR non parte
+    let resp = call(&router(&s), req(Method::POST, "/api/v1/sdr/report").via_loopback().cookie(&cookie)).await;
+    status_is(&resp, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]
@@ -112,6 +150,16 @@ async fn refuses_bad_values_and_remote_peers_without_touching_the_receiver() {
         (r#"{"digital_gain_db": 41}"#, "digital_gain_db"),
         (r#"{"serial": "a\nb"}"#, "serial"),
         (r#"{"groups": {"digital": {"agc": "off", "low_hz": 3000, "high_hz": 3100}}}"#, "groups.digital"),
+        (r#"{"sample_rate": 2048000}"#, "sample_rate"),
+        (r#"{"sample_rate": 960000, "offset_hz": 470000}"#, "offset_hz"),
+        (r#"{"fm": {"wide": true}, "sample_rate": 1920000, "offset_hz": 900000}"#, "offset_hz"),
+        (r#"{"fm": {"deemphasis_us": 60}}"#, "fm"),
+        (r#"{"cw": {"pitch_hz": 200}}"#, "cw"),
+        (r#"{"cw": {"pitch_hz": 400, "width_hz": 1000}}"#, "cw"),
+        (r#"{"squelch": {"level_db": 5}}"#, "squelch"),
+        (r#"{"agc_times": {"fast": {"attack_ms": 600, "release_ms": 900}}}"#, "agc_times"),
+        (r#"{"monitor": {"level": 1.5}}"#, "monitor"),
+        (r#"{"names": {"0001": "a\u0007b"}}"#, "names"),
     ] {
         let resp = call(&router(&s), put(&cookie, body)).await;
         status_is(&resp, StatusCode::BAD_REQUEST);

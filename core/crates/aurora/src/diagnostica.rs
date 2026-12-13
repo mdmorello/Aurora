@@ -147,6 +147,10 @@ pub fn raccogli(state: &remote_api::AppState, config: &crate::Config, cat: &rig_
         ("sequenza.json".to_string(), pretty(&sequenza(reports.as_ref(), controls.switch_on("split"), controls.radio_split_active()))),
         ("ambiente.json".to_string(), pretty(&ambiente(state, config, avvio))),
     ];
+    // la chiavetta RTL-SDR (in prova): stato, pilota, errori recenti e impostazioni, senza i nomi dati alle chiavette
+    if let Some(sdr) = &state.sdr {
+        file.push(("sdr.json".to_string(), pretty(&sdr.diagnostics())));
+    }
     for (origine, testo) in remote_api::ui_snapshots() {
         // il testo e' di una pagina: si rilegge come JSON e si riscrive in ordine; se non lo e' si tiene com'e'
         let testo = serde_json::from_str::<Value>(&testo).map(|v| pretty(&v)).unwrap_or(testo);

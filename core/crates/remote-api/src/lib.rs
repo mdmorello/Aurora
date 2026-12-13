@@ -146,6 +146,10 @@ pub trait ErrorReports: Send + Sync {
     /// «Manda il pacchetto a chi sviluppa Aurora» dalla scheda Assistenza: lo stesso zip senza dati personali, con un codice breve
     /// da dire a chi aiuta (bloccante, va in rete).
     fn bundle_send(&self) -> Result<serde_json::Value, String>;
+    /// Lo stesso pacchetto, mandato per un motivo preciso (per esempio `sdr` da «Invia rapporto SDR»).
+    fn bundle_send_for(&self, _reason: &str) -> Result<serde_json::Value, String> {
+        self.bundle_send()
+    }
     /// «No»: il crash si considera visto e il riquadro non torna.
     fn crash_dismiss(&self);
 }
