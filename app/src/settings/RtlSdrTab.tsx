@@ -81,7 +81,7 @@ function TestResult({ report, windows, t }: { report: SdrTestReport; windows: bo
       {allGood ? <Message>{t('rtl.test.done', { device: report.device ?? 'RTL-SDR', rate: ((report.rate ?? 0) / 1e6).toFixed(2) })}</Message> : null}
       {why ? <Message kind="alert">{t(why)}</Message> : null}
       {report.message && !allGood ? <p className="muted rtl-detail">{t('rtl.test.detail', { message: report.message })}</p> : null}
-      <p className="muted rtl-detail">{t(report.live ? 'rtl.test.live' : 'rtl.test.probe')}</p>
+      {report.found === 'ok' ? <p className="muted rtl-detail">{t(report.live ? 'rtl.test.live' : 'rtl.test.probe')}</p> : null}
     </div>
   );
 }
@@ -301,15 +301,16 @@ export function RtlSdrTab() {
           })}
         </div>
         <Actions>
-          <button type="button" className="glass chip" title={t('tip.rtl.reset')} onClick={() => set(resetModeGroups(current, defaults))}>
+          <button type="button" className="glass chip" onClick={() => set(resetModeGroups(current, defaults))}>
             {t('rtl.reset')}
           </button>
+          <Help tip={t('tip.rtl.reset')} />
         </Actions>
       </Group>
 
       <Group title={t('rtl.grp.test')} span={2}>
         <Actions>
-          <button type="button" className="glass chip" title={t('tip.rtl.test')} disabled={test.isPending} onClick={() => test.mutate()}>
+          <button type="button" className="glass chip" disabled={test.isPending} onClick={() => test.mutate()}>
             {test.isPending ? t('rtl.test.running') : t('rtl.test.run')}
           </button>
           <Help tip={t('tip.rtl.test')} />
