@@ -492,3 +492,14 @@ fn recognition_without_vis_estimates_the_tuning_offset() {
     let done = last_image(&events).expect("immagine");
     assert!(best_shifted_psnr(&img, &done.image) > 22.0);
 }
+
+#[test]
+fn mp73_round_trips_with_the_extended_vis() {
+    // VIS a 16 bit di MMSSTV (0x2523), righe a coppie come i PD
+    let mode = SstvMode::Mp73;
+    let (img, done) = run(mode, 0.05, 0.0, 0.0);
+    assert!(done.complete && done.sync_quality > 0.9, "sincronismo {}", done.sync_quality);
+    assert_eq!((done.image.width, done.image.height), (320, 256));
+    let q = psnr(&img, &done.image);
+    assert!(q > 25.0, "PSNR {q:.1}");
+}

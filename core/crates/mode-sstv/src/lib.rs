@@ -98,7 +98,7 @@ pub struct ModeInfo {
     pub name: &'static str,
     pub width: u32,
     pub height: u32,
-    pub vis: u8,
+    pub vis: u16,
     pub seconds: f64,
     pub color: &'static str,
 }

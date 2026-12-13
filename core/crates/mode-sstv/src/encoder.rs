@@ -56,18 +56,23 @@ impl Synth {
 }
 
 /// Toni di calibrazione e leader prima del VIS (sendPreamble di QSSTV).
-fn header(s: &mut Synth, vis: u8) {
+fn header(s: &mut Synth, vis: u16) {
     for hz in [1900.0, 1500.0, 1900.0, 1500.0, 2300.0, 1500.0, 2300.0, 1500.0] {
         s.tone(hz, 0.1);
     }
     s.tone(LEADER_HZ, 0.3);
     s.tone(SYNC_HZ, 0.01);
     s.tone(LEADER_HZ, 0.3);
-    // VIS: bit di partenza, 7 bit dal meno significativo, parita' pari, bit di arresto; 1 = 1100 Hz, 0 = 1300 Hz
-    let parity = vis.count_ones() % 2 == 1;
-    let code = u16::from(vis & 0x7f) | if parity { 0x80 } else { 0 };
+    // VIS: bit di partenza, 7 bit dal meno significativo, parita' pari, bit di arresto; 1 = 1100 Hz, 0 = 1300 Hz. Il VIS esteso di
+    // MMSSTV (MP73) manda 16 bit cosi' come sono, dal meno significativo, senza parita'.
+    let (code, bits) = if vis >= 0x100 {
+        (vis, 16)
+    } else {
+        let parity = vis.count_ones() % 2 == 1;
+        ((vis & 0x7f) | if parity { 0x80 } else { 0 }, 8)
+    };
     s.tone(SYNC_HZ, 0.03);
-    for bit in 0..8 {
+    for bit in 0..bits {
         s.tone(if code >> bit & 1 == 1 { 1100.0 } else { 1300.0 }, 0.03);
     }
     s.tone(SYNC_HZ, 0.03);

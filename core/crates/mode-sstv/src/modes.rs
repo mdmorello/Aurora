@@ -2,7 +2,9 @@
 //!
 //! Codici VIS, risoluzioni, ordine dei colori e famiglie dei modi come in `sstvparam.cpp` e `modes/*.cpp` di QSSTV
 //! (Johan Maes ON4QZ, GPL); i tempi dei segmenti sono quelli pubblicati delle specifiche SSTV (la durata delle righe coincide con
-//! `imageTime / numberOfDataLines` della tabella di QSSTV).
+//! `imageTime / numberOfDataLines` della tabella di QSSTV). Il modo MP73 (famiglia MP di MMSSTV, Makoto Mori JE3HHT, LGPL) ha i tempi
+//! di `LineMP` e il VIS esteso a 16 bit di MMSSTV: righe a coppie come i PD (Y, R-Y, B-Y, Y), sincronismo 9 ms, porch 1 ms, 140 ms per
+//! canale, 570 ms a gruppo, 128 gruppi (72,96 s).
 
 use serde::{Deserialize, Serialize};
 
@@ -29,6 +31,7 @@ pub enum SstvMode {
     Pd240,
     Pd290,
     Sc2_180,
+    Mp73,
 }
 
 /// Famiglia: dice come sono disposti i canali nella riga e come si combinano i colori.
@@ -86,8 +89,9 @@ pub struct ModeSpec {
     pub mode: SstvMode,
     pub name: &'static str,
     pub id: &'static str,
-    /// Codice VIS a 7 bit (senza parita').
-    pub vis: u8,
+    /// Codice VIS: a 7 bit (senza parita'), oppure, se >= 0x100, il VIS esteso di MMSSTV a 16 bit (byte basso 0x23, poi il codice
+    /// del modo), trasmesso cosi' com'e' senza bit di parita'.
+    pub vis: u16,
     pub width: u32,
     pub height: u32,
     pub family: Family,
@@ -98,11 +102,11 @@ pub struct ModeSpec {
     pub scan: f64,
 }
 
-const fn spec(mode: SstvMode, name: &'static str, id: &'static str, vis: u8, width: u32, height: u32, family: Family, sync_ms: f64, porch_ms: f64, sep_ms: f64, scan_ms: f64) -> ModeSpec {
+const fn spec(mode: SstvMode, name: &'static str, id: &'static str, vis: u16, width: u32, height: u32, family: Family, sync_ms: f64, porch_ms: f64, sep_ms: f64, scan_ms: f64) -> ModeSpec {
     ModeSpec { mode, name, id, vis, width, height, family, sync: sync_ms / 1000.0, porch: porch_ms / 1000.0, sep: sep_ms / 1000.0, scan: scan_ms / 1000.0 }
 }
 
-pub const MODES: [ModeSpec; 15] = [
+pub const MODES: [ModeSpec; 16] = [
     spec(SstvMode::Martin1, "Martin 1", "M1", 44, 320, 256, Family::Martin, 4.862, 0.572, 0.572, 146.432),
     spec(SstvMode::Martin2, "Martin 2", "M2", 40, 320, 256, Family::Martin, 4.862, 0.572, 0.572, 73.216),
     spec(SstvMode::Scottie1, "Scottie 1", "S1", 60, 320, 256, Family::Scottie, 9.0, 1.5, 1.5, 138.24),
@@ -118,9 +122,13 @@ pub const MODES: [ModeSpec; 15] = [
     spec(SstvMode::Pd240, "PD 240", "PD240", 97, 640, 496, Family::Pd, 20.0, 2.08, 0.0, 244.48),
     spec(SstvMode::Pd290, "PD 290", "PD290", 94, 800, 616, Family::Pd, 20.0, 2.08, 0.0, 228.8),
     spec(SstvMode::Sc2_180, "Wraase SC2-180", "SC2-180", 55, 320, 256, Family::Wraase, 5.5225, 0.5, 0.0, 235.0),
+    spec(SstvMode::Mp73, "MP73", "MP73", 0x2523, 320, 256, Family::Pd, 9.0, 1.0, 0.0, 140.0),
 ];
 
-/// Durata di intestazione: toni di calibrazione (0,8 s), leader (0,61 s), VIS (0,3 s).
+/// Primo byte del VIS esteso a 16 bit di MMSSTV.
+pub const VIS_EXT_MARK: u8 = 0x23;
+
+/// Durata di intestazione con il VIS a 7 bit: toni di calibrazione (0,8 s), leader (0,61 s), VIS (0,3 s).
 pub const HEADER_SECONDS: f64 = 0.8 + 0.61 + 0.3;
 
 impl SstvMode {
@@ -137,7 +145,7 @@ impl SstvMode {
         MODES.iter().find(|m| m.id.eq_ignore_ascii_case(id.trim())).map(|m| m.mode)
     }
 
-    pub fn from_vis(code: u8) -> Option<SstvMode> {
+    pub fn from_vis(code: u16) -> Option<SstvMode> {
         MODES.iter().find(|m| m.vis == code).map(|m| m.mode)
     }
 
@@ -219,9 +227,24 @@ impl ModeSpec {
         self.lead_sync() + self.group_seconds() * f64::from(self.groups())
     }
 
+    /// Il VIS e' quello esteso a 16 bit di MMSSTV.
+    pub fn extended_vis(&self) -> bool {
+        self.vis >= 0x100
+    }
+
+    /// Bit di dati del VIS (8 con la parita', 16 per quello esteso).
+    pub fn vis_bits(&self) -> u32 {
+        if self.extended_vis() { 16 } else { 8 }
+    }
+
+    /// Durata dell'intestazione: calibrazione, leader e VIS (bit di partenza, dati, arresto da 30 ms).
+    pub fn header_seconds(&self) -> f64 {
+        0.8 + 0.61 + 0.03 * f64::from(self.vis_bits() + 2)
+    }
+
     /// Durata totale di una trasmissione, intestazione compresa.
     pub fn total_seconds(&self) -> f64 {
-        HEADER_SECONDS + self.image_seconds()
+        self.header_seconds() + self.image_seconds()
     }
 }
 
@@ -248,6 +271,8 @@ mod tests {
             (SstvMode::Pd240, 248.017),
             (SstvMode::Pd290, 288.702),
             (SstvMode::Sc2_180, 182.0385),
+            // MMSSTV: 570 ms a gruppo (GetTiming), 128 gruppi
+            (SstvMode::Mp73, 72.96),
         ];
         for (mode, seconds) in qsstv {
             let spec = mode.spec();
@@ -265,6 +290,22 @@ mod tests {
             }
             assert_eq!(SstvMode::from_id(a.id), Some(a.mode));
             assert_eq!(SstvMode::from_vis(a.vis), Some(a.mode));
+            if a.extended_vis() {
+                assert_eq!(a.vis & 0xff, u16::from(VIS_EXT_MARK));
+            } else {
+                assert!(a.vis < 0x80);
+            }
         }
+    }
+
+    #[test]
+    fn mp73_matches_mmsstv() {
+        let spec = SstvMode::Mp73.spec();
+        assert_eq!((spec.width, spec.height, spec.groups(), spec.vis), (320, 256, 128, 0x2523));
+        assert!((spec.group_seconds() - 0.570).abs() < 1e-9);
+        assert!((spec.sync_offset()).abs() < 1e-12);
+        assert!((spec.header_seconds() - (0.8 + 0.61 + 0.54)).abs() < 1e-9);
+        assert!((spec.image_seconds() - 72.96).abs() < 1e-9);
+        assert_eq!(SstvMode::from_id("mp73"), Some(SstvMode::Mp73));
     }
 }

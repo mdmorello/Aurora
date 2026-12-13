@@ -1,14 +1,15 @@
 //! Riconoscimento del codice VIS (leader a 1900 Hz, bit di partenza a 1200 Hz, 8 bit da 30 ms a 1100/1300 Hz, bit di arresto), sul
 //! modello di `visfskid.cpp` di QSSTV (Johan Maes ON4QZ, GPL): medie di 1 ms, mediane per tratto, scarto di sintonia dal leader.
+//! Anche il VIS esteso di MMSSTV (MP73): 16 bit da 30 ms, il primo byte 0x23, il secondo il codice del modo, senza parita'.
 
 use std::collections::VecDeque;
 
-use crate::modes::SstvMode;
+use crate::modes::{SstvMode, VIS_EXT_MARK};
 
 /// Campioni (a 12 kHz) in una media.
 const BIN: usize = 12;
-/// Millisecondi tenuti: leader + VIS + margine.
-const KEEP: usize = 700;
+/// Millisecondi tenuti: leader + VIS esteso (540 ms) + margine.
+const KEEP: usize = 900;
 /// Scarto di sintonia massimo accettato.
 pub const MAX_OFFSET_HZ: f32 = 250.0;
 
@@ -90,20 +91,20 @@ impl VisDetector {
         found
     }
 
-    fn window(&self, from: usize, to: usize) -> Vec<f32> {
-        // `from`/`to` in millisecondi dall'inizio del bit di partenza; l'ultima media e' la fine del bit di arresto (300 ms)
-        let n = self.bins.len();
-        let base = n - 300;
-        (from..to).filter_map(|i| self.bins.get(base.wrapping_add(i))).copied().collect()
+    /// Il VIS che finisce adesso, se c'e': (errore, colpo senza posizione). Si prova prima quello esteso a 16 bit (piu' lungo: il
+    /// suo primo byte 0x23 ha parita' dispari e non passa mai per un VIS a 8 bit).
+    fn test(&self) -> Option<(f32, VisHit)> {
+        self.test_bits(16).or_else(|| self.test_bits(8))
     }
 
-    /// Il VIS che finisce adesso, se c'e': (errore, colpo senza posizione).
-    fn test(&self) -> Option<(f32, VisHit)> {
-        if self.bins.len() < 560 {
+    /// Un VIS di `bits` bit di dati che finisce con l'ultima media.
+    fn test_bits(&self, bits: usize) -> Option<(f32, VisHit)> {
+        // millisecondi dall'inizio del bit di partenza alla fine del bit di arresto
+        let span = 30 * (bits + 2);
+        if self.bins.len() < span + 260 {
             return None;
         }
-        let n = self.bins.len();
-        let base = n - 300;
+        let base = self.bins.len() - span;
         let get = |from: isize, to: isize| -> Vec<f32> { (from..to).filter_map(|i| self.bins.get((base as isize + i) as usize)).copied().collect() };
         let mut leader = get(-250, -15);
         let lead = median(&mut leader);
@@ -117,18 +118,18 @@ impl VisDetector {
         }
         let mut err = 0.0;
         let tone = |from: usize, to: usize| -> f32 {
-            let mut w = self.window(from, to);
+            let mut w = get(from as isize, to as isize);
             median(&mut w) - offset
         };
-        for (from, to) in [(5, 25), (275, 295)] {
+        for (from, to) in [(5, 25), (span - 25, span - 5)] {
             let f = tone(from, to);
             if (f - 1200.0).abs() > 70.0 {
                 return None;
             }
             err += (f - 1200.0).abs();
         }
-        let mut code = 0u8;
-        for bit in 0..8 {
+        let mut code = 0u16;
+        for bit in 0..bits {
             let from = 35 + 30 * bit;
             let f = tone(from, from + 20);
             let (one, zero) = ((f - 1100.0).abs(), (f - 1300.0).abs());
@@ -140,10 +141,18 @@ impl VisDetector {
                 code |= 1 << bit;
             }
         }
-        if !code.count_ones().is_multiple_of(2) {
-            return None;
-        }
-        let mode = SstvMode::from_vis(code & 0x7f)?;
-        Some((err, VisHit { mode, end_sample: 0, offset_hz: offset }))
+        let mode = if bits == 16 {
+            if code & 0xff != u16::from(VIS_EXT_MARK) {
+                return None;
+            }
+            SstvMode::from_vis(code).filter(|m| m.spec().extended_vis())?
+        } else {
+            if !code.count_ones().is_multiple_of(2) {
+                return None;
+            }
+            SstvMode::from_vis(code & 0x7f)?
+        };
+        // errore medio per bit, cosi' i due formati si confrontano
+        Some((err / (bits + 2) as f32, VisHit { mode, end_sample: 0, offset_hz: offset }))
     }
 }
