@@ -12,6 +12,7 @@ publish = false
 # Versione fissata: il comportamento (soglie del campionamento diretto, errori) e' stato verificato su questa.
 rtlsdr-nusb = "=0.3.1"
 num-complex = "0.4"
+rustfft = "6.4.1"
 tracing = { workspace = true }
 
 [dev-dependencies]

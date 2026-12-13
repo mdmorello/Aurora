@@ -8,19 +8,22 @@
 //!
 //! Lo usa l'ingresso «RTL-SDR» di Aurora (`aurora/src/sdr_input.rs`).
 
+pub mod calib;
 pub mod dsp;
 pub mod fake;
+pub mod record;
 pub mod rtl;
 pub mod source;
+pub mod tcp;
 pub mod worker;
 
 /// Il campione IQ complesso usato da sorgenti e catena.
 pub use num_complex::Complex32;
-pub use dsp::{AUDIO_RATE, AgcMode, ChainConfig, Mode, Passband, RxChain, WIDE_RATE, wide_fm_supported};
+pub use dsp::{AUDIO_RATE, AgcMode, ChainConfig, CleanConfig, Mode, NotchMode, Passband, RxChain, WIDE_RATE, wide_fm_supported};
 
 /// Il pilota della chiavetta usato (nome e versione), per lo stato e i rapporti.
 pub const DRIVER: &str = "rtlsdr-nusb 0.3.1";
 pub use source::{
-    DeviceEntry, DeviceSelector, DirectMode, Gain, IqSource, SdrError, SourceFactory, SourceInfo, Tuning,
+    DeviceEntry, DeviceSelector, DirectMode, Gain, IqSource, SdrError, SourceFactory, SourceInfo, Tuning, cu8_to_f32, f32_to_cu8,
 };
-pub use worker::{AudioSink, CLIP_AT, RxCommand, RxConfig, RxHandle, RxStats, RxStatus, StatusSink, iq_level, start};
+pub use worker::{AudioSink, CLIP_AT, IqTap, RxCommand, RxConfig, RxHandle, RxStats, RxStatus, StatusSink, iq_level, start};

@@ -2203,6 +2203,7 @@ dependencies = [
  "ft8",
  "num-complex",
  "rtlsdr-nusb",
+ "rustfft",
  "tracing",
 ]
 

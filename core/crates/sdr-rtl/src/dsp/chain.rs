@@ -13,6 +13,7 @@
 use num_complex::Complex32;
 
 use super::agc::{Agc, AgcMode};
+use super::clean::{AudioClean, CleanConfig, NoiseBlanker};
 use super::demod::{Deemphasis, Demodulator, Mode, Passband};
 use super::fir::{FirDecimator, RealFirDecimator, kaiser_lowpass};
 use super::nco::Nco;
@@ -178,6 +179,10 @@ pub struct RxChain {
     deemph_us: f32,
     squelch: Option<Squelch>,
     squelch_db: Option<f32>,
+    /// Pulizia del segnale (noise blanker sull'IQ, notch e riduzione del rumore sull'audio): spenta = `None`, nessun costo.
+    clean_cfg: CleanConfig,
+    nb: Option<NoiseBlanker>,
+    clean: Option<AudioClean>,
     mixed: Vec<Complex32>,
     tmp_a: Vec<Complex32>,
     tmp_b: Vec<Complex32>,
@@ -231,6 +236,9 @@ impl RxChain {
             deemph_us: 0.0,
             squelch: None,
             squelch_db: None,
+            clean_cfg: CleanConfig::default(),
+            nb: None,
+            clean: None,
             config,
             mixed: Vec::new(),
             tmp_a: Vec::new(),
@@ -294,6 +302,29 @@ impl RxChain {
         }
     }
 
+    /// La pulizia del segnale: si rifanno solo le parti cambiate (una parte che resta uguale non perde la sua memoria).
+    pub fn set_clean(&mut self, cfg: CleanConfig) {
+        if cfg == self.clean_cfg {
+            return;
+        }
+        if cfg.nb != self.clean_cfg.nb {
+            self.nb = cfg.nb.map(|l| NoiseBlanker::new(l, f64::from(self.config.input_rate)));
+        }
+        if cfg.nr != self.clean_cfg.nr || cfg.notch != self.clean_cfg.notch {
+            self.clean = AudioClean::new(&cfg, AUDIO_RATE as f32);
+        }
+        self.clean_cfg = cfg;
+    }
+
+    pub fn clean(&self) -> CleanConfig {
+        self.clean_cfg
+    }
+
+    /// Campioni IQ azzerati dal noise blanker (0 se spento).
+    pub fn blanked(&self) -> u64 {
+        self.nb.as_ref().map_or(0, NoiseBlanker::blanked)
+    }
+
     /// Potenza del canale (dBFS) dell'ultimo blocco: quella che lo squelch confronta con la soglia.
     pub fn channel_dbfs(&self) -> f32 {
         let p = match &self.wide {
@@ -321,15 +352,24 @@ impl RxChain {
         if let Some(w) = &mut self.wide {
             w.reset();
         }
+        if let Some(nb) = &mut self.nb {
+            nb.reset();
+        }
     }
 
     /// Elabora un blocco di IQ e aggiunge l'audio a 48 kHz in fondo a `out`.
     pub fn process(&mut self, input: &[Complex32], out: &mut Vec<f32>) {
         self.mixed.clear();
         self.mixer.mix(input, &mut self.mixed);
+        if let Some(nb) = &mut self.nb {
+            nb.process(&mut self.mixed);
+        }
         if let Some(w) = &mut self.wide {
             let start = out.len();
             w.process(&self.mixed, out);
+            if let Some(c) = &mut self.clean {
+                c.process(&mut out[start..]);
+            }
             let power = w.power;
             if let Some(sq) = &mut self.squelch {
                 sq.process(power, &mut out[start..]);
@@ -347,6 +387,9 @@ impl RxChain {
         }
         let start = out.len();
         self.demod.process(&cur, out);
+        if let Some(c) = &mut self.clean {
+            c.process(&mut out[start..]);
+        }
         if let Some(sq) = &mut self.squelch {
             sq.process(self.demod.channel_power(), &mut out[start..]);
         }

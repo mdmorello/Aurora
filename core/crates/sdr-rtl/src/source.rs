@@ -6,6 +6,16 @@ use std::time::Duration;
 
 use num_complex::Complex32;
 
+/// Un byte del formato cu8 (`rtl_sdr`, `rtl_tcp`, le registrazioni) come valore tra -1 e 1.
+pub fn cu8_to_f32(b: u8) -> f32 {
+    (f32::from(b) - 127.5) / 127.5
+}
+
+/// Il contrario di [`cu8_to_f32`] (arrotondato, tenuto tra 0 e 255).
+pub fn f32_to_cu8(x: f32) -> u8 {
+    if x.is_finite() { (x * 127.5 + 127.5).round().clamp(0.0, 255.0) as u8 } else { 128 }
+}
+
 /// Errori delle sorgenti IQ.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SdrError {

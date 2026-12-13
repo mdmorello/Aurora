@@ -9,7 +9,7 @@ use num_complex::Complex32;
 use sdr_rtl::dsp::fir::{RealFirDecimator, kaiser_lowpass};
 use sdr_rtl::fake::{FnFactory, SynthSignal, SynthSource};
 use sdr_rtl::{
-    AgcMode, ChainConfig, IqSource, Mode, Passband, RxChain, RxCommand, RxConfig, RxStatus,
+    AgcMode, ChainConfig, CleanConfig, NotchMode, IqSource, Mode, Passband, RxChain, RxCommand, RxConfig, RxStatus,
     SdrError,
 };
 
@@ -269,8 +269,8 @@ fn ft8_track(text: &str) -> (Vec<f64>, Vec<f32>) {
     (phase, amplitude)
 }
 
-#[test]
-fn ft8_sintetico_in_usb_viene_decodificato() {
+/// 15 s di FT8 a circa -8 dB nella catena USB (con la pulizia data e, se chiesti, impulsi forti), poi la decodifica di Aurora.
+fn ft8_through(clean: CleanConfig, impulses: Option<(u64, f32)>) -> Vec<ft8::decode::Decoded> {
     let text = "CQ IU3ABC IO91";
     let audio_hz = 1_500.0;
     let (phase, amplitude) = ft8_track(text);
@@ -288,7 +288,11 @@ fn ft8_sintetico_in_usb_viene_decodificato() {
             amplitude,
         })
         .with_noise(sigma as f32, 99);
+    if let Some((every, amp)) = impulses {
+        src = src.with_impulses(every, amp);
+    }
     let mut c = chain(Mode::Usb);
+    c.set_clean(clean);
     let audio48 = run(&mut src, &mut c, 15.0, 65_536);
     assert_eq!(audio48.len(), 720_000);
     // 48 -> 12 kHz come fa il decodificatore
@@ -297,40 +301,56 @@ fn ft8_sintetico_in_usb_viene_decodificato() {
     let mut audio12 = Vec::new();
     dec.process(&audio48, &mut audio12);
     // ritardo dei filtri (pochi ms) trascurabile per il DT; livello portato a 0.1 efficace
-    let rms = (audio12
-        .iter()
-        .map(|v| f64::from(*v) * f64::from(*v))
-        .sum::<f64>()
-        / audio12.len() as f64)
-        .sqrt();
-    let slot: Vec<f32> = audio12
-        .iter()
-        .map(|v| (f64::from(*v) * 0.1 / rms.max(1e-12)) as f32)
-        .collect();
+    let rms = (audio12.iter().map(|v| f64::from(*v) * f64::from(*v)).sum::<f64>() / audio12.len() as f64).sqrt();
+    let slot: Vec<f32> = audio12.iter().map(|v| (f64::from(*v) * 0.1 / rms.max(1e-12)) as f32).collect();
     assert_eq!(slot.len(), ft8::SLOT_SAMPLES);
     let mut options = ft8::decode::Options::depth(2);
     options.threads = 1;
     let t0 = Instant::now();
     let found = ft8::decode::decode_slot(&slot, &options, &mut ft8::message::CallHashes::default());
     eprintln!(
-        "FT8: {} messaggi in {:.1} s: {:?}",
+        "FT8 ({clean:?}, impulsi {impulses:?}): {} messaggi in {:.1} s: {:?}",
         found.len(),
         t0.elapsed().as_secs_f64(),
-        found
-            .iter()
-            .map(|d| (&d.text, d.freq_hz, d.snr_db, d.dt_s))
-            .collect::<Vec<_>>()
+        found.iter().map(|d| (&d.text, d.freq_hz, d.snr_db, d.dt_s)).collect::<Vec<_>>()
     );
-    let hit = found.iter().find(|d| d.text == text);
-    let Some(hit) = hit else {
-        panic!("FT8 non decodificato: {found:?}")
-    };
-    assert!(
-        (hit.freq_hz - audio_hz as f32).abs() < 5.0,
-        "frequenza {}",
-        hit.freq_hz
+    found
+}
+
+fn hit(found: &[ft8::decode::Decoded]) -> Option<&ft8::decode::Decoded> {
+    found.iter().find(|d| d.text == "CQ IU3ABC IO91" && (d.freq_hz - 1_500.0).abs() < 5.0)
+}
+
+#[test]
+fn ft8_sintetico_in_usb_viene_decodificato() {
+    let found = ft8_through(CleanConfig::default(), None);
+    let Some(h) = hit(&found) else { panic!("FT8 non decodificato: {found:?}") };
+    assert!(h.dt_s.abs() < 0.2, "DT {}", h.dt_s);
+}
+
+/// Con soppressore, riduzione del fruscio e un notch lontano dal segnale l'FT8 si decodifica ancora e non peggiora di molto.
+#[test]
+fn ft8_con_la_pulizia_accesa_non_peggiora_di_molto() {
+    let off = ft8_through(CleanConfig::default(), None);
+    let base = hit(&off).map(|d| d.snr_db).unwrap_or_else(|| panic!("senza pulizia: {off:?}"));
+    let on = ft8_through(
+        CleanConfig { nb: Some(50.0), nr: Some(30.0), notch: Some(NotchMode::Manual { freq_hz: 2_600.0, width_hz: 100.0 }) },
+        None,
     );
-    assert!(hit.dt_s.abs() < 0.2, "DT {}", hit.dt_s);
+    let with = hit(&on).map(|d| d.snr_db).unwrap_or_else(|| panic!("con la pulizia: {on:?}"));
+    assert!(with >= base - 3, "SNR {base} -> {with}");
+}
+
+/// Impulsi forti (scintille) ogni 2 ms: il soppressore li toglie e l'FT8 torna a decodificarsi meglio.
+#[test]
+fn il_soppressore_toglie_gli_impulsi() {
+    let impulses = Some((4_800u64, 40.0f32));
+    let off = ft8_through(CleanConfig::default(), impulses);
+    let on = ft8_through(CleanConfig { nb: Some(50.0), ..CleanConfig::default() }, impulses);
+    let with = hit(&on).map(|d| d.snr_db).unwrap_or_else(|| panic!("con il soppressore: {on:?}"));
+    if let Some(without) = hit(&off).map(|d| d.snr_db) {
+        assert!(with > without + 2, "SNR senza {without}, con {with}");
+    }
 }
 
 /// Una fabbrica che conta le aperture: la prima chiavetta si "stacca" dopo un po', le seguenti no.

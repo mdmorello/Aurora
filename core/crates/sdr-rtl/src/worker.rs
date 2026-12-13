@@ -4,7 +4,7 @@
 //! non aspetta mai. Se la chiavetta si stacca il thread lo dice e riprova ad aprirla ogni [`RETRY_EVERY`], cosi' rimetterla
 //! nella presa basta a ripartire. Un arresto imprevisto del pilota (panic) non porta giu' Aurora: si ferma solo questo thread.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread::JoinHandle;
@@ -12,13 +12,20 @@ use std::time::{Duration, Instant};
 
 use num_complex::Complex32;
 
-use crate::dsp::{AUDIO_RATE, AgcMode, ChainConfig, Mode, Passband, RxChain};
+use crate::dsp::{AUDIO_RATE, AgcMode, ChainConfig, CleanConfig, Mode, Passband, RxChain};
 use crate::source::{DirectMode, Gain, IqSource, SdrError, SourceFactory, SourceInfo, Tuning};
 
 /// Riceve l'audio demodulato: campioni mono e la loro frequenza (sempre 48000). Stessa forma del ricevitore TCI di Aurora.
 pub type AudioSink = Arc<dyn Fn(&[f32], u32) + Send + Sync>;
 /// Riceve i cambi di stato del ricevitore.
 pub type StatusSink = Arc<dyn Fn(&RxStatus) + Send + Sync>;
+/// Riceve l'IQ grezzo di ogni blocco letto (campioni, frequenza centrale, campioni al secondo): la registrazione e la taratura dei ppm.
+/// Ritorna falso per staccarsi. Senza nessuno attaccato non costa nulla.
+pub type IqTap = Box<dyn FnMut(&[Complex32], u64, u32) -> bool + Send>;
+/// Ogni quanto si confrontano i campioni arrivati con quelli attesi (rete lenta, USB in difficolta').
+const RATE_CHECK_EVERY: Duration = Duration::from_secs(5);
+/// Sotto questa parte dei campioni attesi la sorgente e' in ritardo.
+const RATE_MIN_PART: f64 = 0.9;
 
 /// Ogni quanto si riprova ad aprire la chiavetta dopo un errore o uno scollegamento.
 pub const RETRY_EVERY: Duration = Duration::from_secs(2);
@@ -61,6 +68,10 @@ pub struct RxConfig {
     pub deemphasis_us: f32,
     /// Squelch: soglia della potenza del canale in dBFS (`None` = spento).
     pub squelch_db: Option<f32>,
+    /// Pulizia del segnale (noise blanker, riduzione del rumore, notch): spenta di base.
+    pub clean: CleanConfig,
+    /// Falso: il ricevitore legge e misura ma non demodula (una chiavetta tenuta pronta per un'altra banda).
+    pub process: bool,
     /// Campioni IQ per lettura (16384 a 2,4 Msps = circa 7 ms).
     pub block_samples: usize,
 }
@@ -80,6 +91,8 @@ impl Default for RxConfig {
             direct: DirectMode::Auto,
             deemphasis_us: 0.0,
             squelch_db: None,
+            clean: CleanConfig::default(),
+            process: true,
             block_samples: 16_384,
         }
     }
@@ -125,6 +138,12 @@ pub struct RxStats {
     load: AtomicU32,
     /// Blocchi persi secondo il pilota (dati USB non consegnati).
     dropped: AtomicU64,
+    /// Potenza del canale demodulato (dBFS, bit di un `f32`): la usa la scansione per fermarsi sui segnali.
+    channel_dbfs: AtomicU32,
+    /// Il ricevitore demodula (vero) o tiene solo la chiavetta pronta.
+    processing: AtomicBool,
+    /// Campioni al secondo arrivati nell'ultima finestra di misura (0 = non ancora misurati).
+    rate_in: AtomicU32,
 }
 
 impl RxStats {
@@ -147,6 +166,31 @@ impl RxStats {
             return None;
         }
         Some(f32::from_bits(self.load.load(Ordering::Relaxed)))
+    }
+
+    /// Potenza del canale (dBFS) dell'ultimo blocco demodulato; `None` prima del primo o se il ricevitore non demodula.
+    pub fn channel_dbfs(&self) -> Option<f32> {
+        if self.samples() == 0 || !self.processing.load(Ordering::Relaxed) {
+            return None;
+        }
+        Some(f32::from_bits(self.channel_dbfs.load(Ordering::Relaxed)))
+    }
+
+    /// Vero se il ricevitore demodula (falso: chiavetta tenuta pronta per un'altra banda).
+    pub fn processing(&self) -> bool {
+        self.processing.load(Ordering::Relaxed)
+    }
+
+    /// Campioni al secondo arrivati davvero nell'ultima misura (ogni 5 s); `None` prima.
+    pub fn rate_in(&self) -> Option<u32> {
+        match self.rate_in.load(Ordering::Relaxed) {
+            0 => None,
+            r => Some(r),
+        }
+    }
+
+    pub fn set_channel_dbfs(&self, db: f32) {
+        self.channel_dbfs.store(db.to_bits(), Ordering::Relaxed);
     }
 
     /// Blocchi persi secondo il pilota.
@@ -217,12 +261,17 @@ pub enum RxCommand {
     Squelch(Option<f32>),
     /// De-enfasi dell'FM in microsecondi.
     Deemphasis(f32),
+    /// Pulizia del segnale (noise blanker, riduzione del rumore, notch).
+    Clean(CleanConfig),
+    /// Demodula (vero) o tiene solo la chiavetta pronta (falso).
+    Process(bool),
 }
 
 /// Il ricevitore in corsa; si ferma con `stop` o quando viene lasciato cadere.
 pub struct RxHandle {
     stop: Arc<AtomicBool>,
     stats: Arc<RxStats>,
+    tap: Arc<Mutex<Option<IqTap>>>,
     commands: Sender<RxCommand>,
     done: Receiver<()>,
     thread: Option<JoinHandle<()>>,
@@ -237,6 +286,21 @@ impl RxHandle {
     /// Le misure del ricevitore (livello, campioni letti).
     pub fn stats(&self) -> Arc<RxStats> {
         Arc::clone(&self.stats)
+    }
+
+    /// Attacca (o stacca, con `None`) chi riceve l'IQ grezzo. Falso se ce n'era gia' uno attaccato e `tap` non e' `None`.
+    pub fn set_tap(&self, tap: Option<IqTap>) -> bool {
+        let mut slot = self.tap.lock().unwrap_or_else(|p| p.into_inner());
+        if tap.is_some() && slot.is_some() {
+            return false;
+        }
+        *slot = tap;
+        true
+    }
+
+    /// Vero se qualcuno riceve l'IQ grezzo (registrazione o taratura in corso).
+    pub fn has_tap(&self) -> bool {
+        self.tap.lock().map(|s| s.is_some()).unwrap_or(true)
     }
 
     /// Ferma il thread. Se resta bloccato nel pilota oltre qualche secondo lo si lascia andare da solo, senza aspettarlo.
@@ -275,7 +339,10 @@ pub fn start(
     let (done_tx, done_rx) = mpsc::channel();
     let stop_thread = Arc::clone(&stop);
     let stats = Arc::new(RxStats::default());
+    stats.processing.store(config.process, Ordering::Relaxed);
     let stats_thread = Arc::clone(&stats);
+    let tap: Arc<Mutex<Option<IqTap>>> = Arc::new(Mutex::new(None));
+    let tap_thread = Arc::clone(&tap);
     let thread = std::thread::Builder::new()
         .name("sdr-rx".into())
         .spawn(move || {
@@ -289,6 +356,7 @@ pub fn start(
                     &stop_thread,
                     &cmd_rx,
                     &stats_thread,
+                    &tap_thread,
                 )
             }));
             match result {
@@ -303,6 +371,7 @@ pub fn start(
     Ok(RxHandle {
         stop,
         stats,
+        tap,
         commands: cmd_tx,
         done: done_rx,
         thread: Some(thread),
@@ -351,6 +420,15 @@ fn apply(
             config.deemphasis_us = us;
             chain.set_deemphasis(us);
         }
+        RxCommand::Clean(c) => {
+            config.clean = c;
+            chain.set_clean(c);
+        }
+        RxCommand::Process(on) => {
+            config.process = on;
+            // da ferma a in uso: i filtri ripartono puliti
+            chain.reset();
+        }
         RxCommand::Passband(p) => {
             config.passband = p;
             chain.set_passband(p);
@@ -381,6 +459,7 @@ fn apply(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run(
     mut factory: Box<dyn SourceFactory>,
     mut config: RxConfig,
@@ -389,6 +468,7 @@ fn run(
     stop: &AtomicBool,
     commands: &Receiver<RxCommand>,
     stats: &RxStats,
+    tap: &Mutex<Option<IqTap>>,
 ) {
     let mut chain = match RxChain::new(config.chain()) {
         Ok(c) => c,
@@ -399,6 +479,7 @@ fn run(
     };
     chain.set_deemphasis(config.deemphasis_us);
     chain.set_squelch(config.squelch_db);
+    chain.set_clean(config.clean);
     let rate = f64::from(config.sample_rate.max(1));
     let mut buf = vec![Complex32::new(0.0, 0.0); config.block_samples.max(256)];
     let mut out: Vec<f32> = Vec::with_capacity(buf.len() / 40 + 16);
@@ -434,6 +515,7 @@ fn run(
         }
         chain.reset();
         status(&RxStatus::Running(source.info()));
+        let (mut window_t, mut window_n, mut slow_said) = (Instant::now(), 0u64, false);
         let failure = loop {
             if stop.load(Ordering::SeqCst) {
                 break None;
@@ -465,15 +547,42 @@ fn run(
                 Ok(n) => {
                     let t0 = Instant::now();
                     stats.record(&buf[..n]);
-                    out.clear();
-                    chain.process(&buf[..n], &mut out);
+                    if let Ok(mut slot) = tap.try_lock()
+                        && let Some(f) = slot.as_mut()
+                        && !f(&buf[..n], config.center_hz(), config.sample_rate)
+                    {
+                        *slot = None;
+                    }
+                    if config.process {
+                        out.clear();
+                        chain.process(&buf[..n], &mut out);
+                        stats.set_channel_dbfs(chain.channel_dbfs());
+                    }
+                    stats.processing.store(config.process, Ordering::Relaxed);
                     stats.record_load(t0.elapsed(), n as f64 / rate);
                     stats.set_dropped(source.dropped());
-                    if !out.is_empty() {
+                    if config.process && !out.is_empty() {
                         audio(&out, AUDIO_RATE);
                     }
+                    window_n += n as u64;
                 }
                 Err(e) => break Some(e),
+            }
+            // campioni arrivati contro quelli attesi: una rete o un USB che non reggono si vedono qui
+            let span = window_t.elapsed();
+            if span >= RATE_CHECK_EVERY {
+                let got = window_n as f64 / span.as_secs_f64();
+                stats.rate_in.store(got.min(f64::from(u32::MAX)).max(1.0) as u32, Ordering::Relaxed);
+                let slow = got < rate * RATE_MIN_PART;
+                if slow && !slow_said {
+                    status(&RxStatus::Warning(format!(
+                        "campioni in ritardo: arrivano {:.2} Msps invece di {:.2} (collegamento troppo lento o PC occupato)",
+                        got / 1e6,
+                        rate / 1e6
+                    )));
+                }
+                slow_said = slow;
+                (window_t, window_n) = (Instant::now(), 0);
             }
         };
         source.close();

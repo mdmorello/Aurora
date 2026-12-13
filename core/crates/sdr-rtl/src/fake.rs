@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use num_complex::Complex32;
 
-use crate::source::{Gain, IqSource, SdrError, SourceFactory, SourceInfo, Tuning};
+use crate::source::{Gain, IqSource, SdrError, SourceFactory, SourceInfo, Tuning, cu8_to_f32};
 
 /// Un segnale del generatore. Le frequenze sono quelle vere in radiofrequenza: cambiando la frequenza centrale il segnale si
 /// sposta nell'IQ come con la chiavetta.
@@ -58,6 +58,12 @@ pub struct SynthSource {
     /// Se vero, `read` aspetta il tempo reale dei campioni (come la chiavetta).
     realtime: bool,
     started: std::time::Instant,
+    /// Errore vero dell'oscillatore (ppm) e correzione chiesta: come una chiavetta vera, un quarzo veloce di `e` ppm mette i segnali
+    /// `(e - correzione) * f` piu' in basso.
+    ppm_error: f64,
+    ppm_applied: i32,
+    /// Impulsi (scintille): ogni quanti campioni e con che ampiezza.
+    impulses: Option<(u64, f32)>,
 }
 
 impl SynthSource {
@@ -72,7 +78,22 @@ impl SynthSource {
             disconnect_after: None,
             realtime: false,
             started: std::time::Instant::now(),
+            ppm_error: 0.0,
+            ppm_applied: 0,
+            impulses: None,
         }
+    }
+
+    /// L'oscillatore sbaglia di `ppm` (la correzione si chiede con `set_ppm`, come alla chiavetta vera).
+    pub fn with_ppm_error(mut self, ppm: f64) -> Self {
+        self.ppm_error = ppm;
+        self
+    }
+
+    /// Un impulso forte ogni `every` campioni (disturbo a scintille).
+    pub fn with_impulses(mut self, every: u64, amplitude: f32) -> Self {
+        self.impulses = Some((every.max(1), amplitude));
+        self
     }
 
     pub fn with_signal(mut self, s: SynthSignal) -> Self {
@@ -100,7 +121,8 @@ impl SynthSource {
     /// Riempie `out` con i prossimi campioni.
     pub fn generate(&mut self, out: &mut [Complex32]) {
         let rate = f64::from(self.rate);
-        let center = self.center_hz as f64;
+        // il centro vero, con l'errore dell'oscillatore non corretto
+        let center = self.center_hz as f64 * (1.0 + (self.ppm_error - f64::from(self.ppm_applied)) * 1e-6);
         for o in out.iter_mut() {
             *o = Complex32::new(0.0, 0.0);
         }
@@ -149,6 +171,15 @@ impl SynthSource {
             let r = f64::from(self.noise_rms);
             for o in out.iter_mut() {
                 *o += Complex32::new((r * self.rng.gauss()) as f32, (r * self.rng.gauss()) as f32);
+            }
+        }
+        if let Some((every, amp)) = self.impulses {
+            for (k, o) in out.iter_mut().enumerate() {
+                let n = self.sample + k as u64;
+                // un impulso di 4 campioni
+                if n % every < 4 {
+                    *o += Complex32::new(amp, -amp * 0.5);
+                }
             }
         }
         self.sample += out.len() as u64;
@@ -206,7 +237,8 @@ impl IqSource for SynthSource {
         Ok(())
     }
 
-    fn set_ppm(&mut self, _ppm: i32) -> Result<(), SdrError> {
+    fn set_ppm(&mut self, ppm: i32) -> Result<(), SdrError> {
+        self.ppm_applied = ppm;
         Ok(())
     }
 
@@ -224,6 +256,16 @@ pub enum IqFormat {
     Cf32,
 }
 
+impl IqFormat {
+    /// Byte per campione IQ.
+    pub fn bytes_per_sample(self) -> usize {
+        match self {
+            IqFormat::Cu8 => 2,
+            IqFormat::Cf32 => 8,
+        }
+    }
+}
+
 /// Legge un file IQ registrato, a ripetizione se `looped`, al ritmo del tempo reale se `realtime`.
 pub struct FileSource {
     path: PathBuf,
@@ -232,6 +274,12 @@ pub struct FileSource {
     rate: u32,
     looped: bool,
     bytes: Vec<u8>,
+    /// Al ritmo del tempo reale (come la chiavetta) invece che alla velocita' del disco.
+    realtime: bool,
+    sent: u64,
+    started: std::time::Instant,
+    /// Il file e' finito (senza ripetizione): da qui in poi niente campioni, senza errori.
+    ended: bool,
 }
 
 impl FileSource {
@@ -250,7 +298,23 @@ impl FileSource {
             rate: rate.max(1),
             looped,
             bytes: Vec::new(),
+            realtime: false,
+            sent: 0,
+            started: std::time::Instant::now(),
+            ended: false,
         })
+    }
+
+    /// I campioni escono al ritmo del tempo reale (per riascoltare una registrazione come se fosse la chiavetta).
+    pub fn realtime(mut self, on: bool) -> Self {
+        self.realtime = on;
+        self.started = std::time::Instant::now();
+        self
+    }
+
+    /// Vero quando il file (senza ripetizione) e' finito.
+    pub fn ended(&self) -> bool {
+        self.ended
     }
 }
 
@@ -267,11 +331,33 @@ impl IqSource for FileSource {
         self.rate
     }
 
-    fn read(&mut self, out: &mut [Complex32], _timeout: Duration) -> Result<usize, SdrError> {
-        let per = match self.format {
-            IqFormat::Cu8 => 2,
-            IqFormat::Cf32 => 8,
-        };
+    fn read(&mut self, out: &mut [Complex32], timeout: Duration) -> Result<usize, SdrError> {
+        if self.ended {
+            // finito: nessun errore (il ricevitore non deve riprovare a riaprirlo), solo silenzio
+            std::thread::sleep(timeout);
+            return Ok(0);
+        }
+        let per = self.format.bytes_per_sample();
+        let mut want = out.len();
+        if self.realtime {
+            // non piu' avanti del tempo reale: si aspetta al massimo `timeout`
+            let due = Duration::from_secs_f64((self.sent + want as u64) as f64 / f64::from(self.rate));
+            let now = self.started.elapsed();
+            if due > now {
+                let wait = due - now;
+                if wait > timeout {
+                    std::thread::sleep(timeout);
+                    let ahead = (now + timeout).as_secs_f64() * f64::from(self.rate);
+                    want = (ahead as u64).saturating_sub(self.sent).min(want as u64) as usize;
+                    if want == 0 {
+                        return Ok(0);
+                    }
+                } else {
+                    std::thread::sleep(wait);
+                }
+            }
+        }
+        let out = &mut out[..want];
         self.bytes.resize(out.len() * per, 0);
         let mut got = 0;
         while got < self.bytes.len() {
@@ -300,17 +386,16 @@ impl IqSource for FileSource {
         }
         let samples = got / per;
         if samples == 0 {
-            return Err(SdrError::Io("fine del file".into()));
+            self.ended = true;
+            return Ok(0);
         }
+        self.sent += samples as u64;
         for (o, b) in out
             .iter_mut()
             .zip(self.bytes[..samples * per].chunks_exact(per))
         {
             *o = match self.format {
-                IqFormat::Cu8 => Complex32::new(
-                    (f32::from(b[0]) - 127.5) / 127.5,
-                    (f32::from(b[1]) - 127.5) / 127.5,
-                ),
+                IqFormat::Cu8 => Complex32::new(cu8_to_f32(b[0]), cu8_to_f32(b[1])),
                 IqFormat::Cf32 => Complex32::new(
                     f32::from_le_bytes([b[0], b[1], b[2], b[3]]),
                     f32::from_le_bytes([b[4], b[5], b[6], b[7]]),
