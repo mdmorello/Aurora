@@ -37,7 +37,7 @@ import { RotatorTab } from '../settings/RotatorTab';
 import { SSTV_DRAFT, SstvTab, sstvDraftToSettings, type SstvDraft } from '../settings/SstvTab';
 import { WefaxFreqTab } from '../settings/WefaxFreqTab';
 import { SdrTab } from '../settings/SdrTab';
-import { RtlSdrTab } from '../settings/RtlSdrTab';
+import { SdrActivationPage, SdrAudioPage, SdrDevicePage, SdrDiagnosticsPage, SdrHelpPage, SdrModesPage, SdrReceptionPage, SdrTuningPage } from '../settings/SdrBeta';
 import { ScheduleTab } from '../settings/ScheduleTab';
 import { SequenceTab } from '../settings/SequenceTab';
 import { SupportTab } from '../settings/SupportBox';
@@ -70,11 +70,19 @@ const RENDER: Readonly<Record<string, () => ReactNode>> = {
   radio: () => <RadioTab part="link" />,
   profiles: () => <RadioTab part="profiles" />,
   audio: () => <AudioTab />,
-  rtlsdr: () => <RtlSdrTab />,
   winkeyer: () => <WinKeyerPage />,
   rotator: () => <RotatorTab />,
   sdr: () => <SdrTab />,
   clock: () => <ClockTab />,
+  // SDR (beta)
+  sdron: () => <SdrActivationPage />,
+  sdrdev: () => <SdrDevicePage />,
+  sdrrx: () => <SdrReceptionPage />,
+  sdrmodes: () => <SdrModesPage />,
+  sdraudio: () => <SdrAudioPage />,
+  sdrtune: () => <SdrTuningPage />,
+  sdrdiag: () => <SdrDiagnosticsPage />,
+  sdrhelp: () => <SdrHelpPage />,
   // Modi › Comune a tutti i modi
   freq: () => <FrequenciesTab />,
   qso: () => <GeneralWindowTab part="qso" />,

@@ -6,7 +6,7 @@ import type { Key } from '../i18n';
  * `#/impostazioni/<id>`; i vecchi id delle schede piatte portano alla pagina nuova con `LEGACY_IDS`.
  */
 
-export type FamilyId = 'station' | 'modes' | 'log' | 'look' | 'access';
+export type FamilyId = 'station' | 'sdrbeta' | 'modes' | 'log' | 'look' | 'access';
 
 export interface TreePage {
   kind: 'page';
@@ -48,11 +48,26 @@ export const SETTINGS_TREE: readonly TreeFamily[] = [
       page('radio', 'sw.pg.radio'),
       page('profiles', 'sw.pg.profiles'),
       page('audio', 'sw.tab.audio'),
-      page('rtlsdr', 'sw.pg.rtlsdr'),
       page('winkeyer', 'sw.pg.winkeyer'),
       page('rotator', 'sw.tab.rotator'),
       page('sdr', 'sw.pg.sdr'),
       page('clock', 'tab.clock'),
+    ],
+  },
+  {
+    // il ricevitore SDR diretto (chiavetta RTL-SDR), in prova: una voce propria, spenta di fabbrica, una pagina per tema
+    id: 'sdrbeta',
+    label: 'sdrb.fam',
+    color: '#fb923c',
+    items: [
+      page('sdron', 'sdrb.pg.activation'),
+      page('sdrdev', 'sdrb.pg.device'),
+      page('sdrrx', 'sdrb.pg.reception'),
+      page('sdrmodes', 'sdrb.pg.modes'),
+      page('sdraudio', 'sdrb.pg.audio'),
+      page('sdrtune', 'sdrb.pg.tuning'),
+      page('sdrdiag', 'sdrb.pg.diag'),
+      page('sdrhelp', 'sdrb.pg.help'),
     ],
   },
   {
@@ -125,6 +140,8 @@ export const LEGACY_IDS: Readonly<Record<string, string>> = {
   filters: 'messages',
   // WEFAX era una sottofamiglia con una pagina sola: oggi e' una pagina diretta di Modi
   modewefax: 'wefaxfreq',
+  // la pagina «Chiavetta RTL-SDR» di Stazione e' diventata la voce SDR (beta)
+  rtlsdr: 'sdron',
 };
 
 /** Gli id delle 34 schede piatte di prima: devono tutti portare a una pagina (lo controlla una prova). */

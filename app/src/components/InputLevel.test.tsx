@@ -3,8 +3,8 @@ import { act, fireEvent, render as rtlRender, screen, waitFor } from '@testing-l
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../api/client', () => ({ getInputLevel: vi.fn(), putInputLevel: vi.fn() }));
-import { getInputLevel, putInputLevel } from '../api/client';
+vi.mock('../api/client', () => ({ getInputLevel: vi.fn(), putInputLevel: vi.fn(), getAudioDevices: vi.fn(), getSdrStatus: vi.fn() }));
+import { getAudioDevices, getInputLevel, getSdrStatus, putInputLevel, type AudioDevices, type SdrStatus } from '../api/client';
 import { useStation } from '../state/station';
 import { InputLevel } from './InputLevel';
 
@@ -20,6 +20,22 @@ beforeEach(() => {
   vi.useRealTimers();
   vi.mocked(getInputLevel).mockReset().mockResolvedValue(volume);
   vi.mocked(putInputLevel).mockReset().mockResolvedValue(volume);
+  vi.mocked(getAudioDevices).mockReset().mockResolvedValue({ input_in_use: 'Microfono' } as unknown as AudioDevices);
+  vi.mocked(getSdrStatus).mockReset().mockResolvedValue({ state: 'connected', overload: true } as unknown as SdrStatus);
+});
+
+describe('InputLevel with the RTL-SDR dongle (beta)', () => {
+  it('shows OVERLOAD only when the input in use is the dongle and the signal is too strong', async () => {
+    useStation.getState().apply(level('good'));
+    const view = render(<InputLevel />);
+    await waitFor(() => expect(getAudioDevices).toHaveBeenCalled());
+    expect(screen.queryByText('SOVRACCARICO')).toBeNull();
+    expect(getSdrStatus).not.toHaveBeenCalled();
+    view.unmount();
+    vi.mocked(getAudioDevices).mockResolvedValue({ input_in_use: 'RTL-SDR (Tetto)' } as unknown as AudioDevices);
+    render(<InputLevel />);
+    expect(await screen.findByText('SOVRACCARICO')).toBeInTheDocument();
+  });
 });
 
 describe('InputLevel', () => {

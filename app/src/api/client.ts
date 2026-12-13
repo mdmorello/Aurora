@@ -1321,7 +1321,7 @@ export async function getAudioDevices(): Promise<AudioDevices> {
 }
 
 /** Lo stato della chiavetta RTL-SDR usata come ingresso (ricevitore SDR diretto). */
-export type SdrState = 'off' | 'opening' | 'connected' | 'no_device' | 'retrying' | 'failed';
+export type SdrState = 'disabled' | 'held' | 'off' | 'opening' | 'connected' | 'no_device' | 'retrying' | 'failed';
 export type SdrBranch = 'direct_sampling' | 'hf_converter' | 'tuner';
 
 export interface SdrStatus {
@@ -1342,12 +1342,35 @@ export interface SdrStatus {
   clipped?: number | null;
   /** Campioni ricevuti dall'accensione del ricevitore. */
   samples?: number;
+  /** L'interruttore generale dell'SDR (in prova, spento di fabbrica). */
+  enabled?: boolean;
+  /** Segnale troppo forte (campioni al limite o livello alto). */
+  overload?: boolean;
+  /** Parte di un core usata dalla catena DSP (percentuale). */
+  cpu_pct?: number | null;
+  /** Blocchi di campioni persi secondo il pilota. */
+  dropped?: number;
+  /** Gli ultimi errori e avvisi (al massimo 10). */
+  errors?: SdrErrorEntry[];
+  /** Il pilota della chiavetta (nome e versione). */
+  driver?: string;
+  /** L'uscita dell'ascolto in cuffia in uso, o null. */
+  monitor?: string | null;
+  monitor_error?: string | null;
+  sample_rate?: number;
+}
+
+export interface SdrErrorEntry {
+  at_ms: number;
+  message: string;
 }
 
 export interface SdrDongle {
   index: number;
   name: string;
   serial: string | null;
+  /** Il nome dato nella pagina SDR (per numero di serie). */
+  label?: string | null;
 }
 
 export async function getSdrStatus(): Promise<SdrStatus> {
@@ -1363,8 +1386,28 @@ export interface SdrModeGroup {
   high_hz: number;
 }
 
+export type SdrDirect = 'auto' | 'i' | 'q' | 'off';
+
+export interface SdrAgcTime {
+  attack_ms: number;
+  release_ms: number;
+}
+
 /** Le impostazioni della chiavetta RTL-SDR (`sdr.json`). */
 export interface SdrSettings {
+  /** Interruttore generale (spento di fabbrica). */
+  enabled: boolean;
+  /** La ricezione parte da sola all'apertura di Aurora. */
+  autostart: boolean;
+  sample_rate: number;
+  direct_sampling: SdrDirect;
+  /** I nomi dati alle chiavette, per numero di serie. */
+  names: Record<string, string>;
+  agc_times: { slow: SdrAgcTime; fast: SdrAgcTime };
+  cw: { enabled: boolean; agc: SdrAgc; pitch_hz: number; width_hz: number };
+  squelch: { enabled: boolean; level_db: number };
+  fm: { deemphasis_us: number; wide: boolean };
+  monitor: { enabled: boolean; device: string | null; level: number };
   /** Guadagno in dB (0-49,6); `null` = automatico. */
   gain_db: number | null;
   ppm: number;
@@ -1416,6 +1459,21 @@ export async function putSdrSettings(settings: SdrSettings): Promise<SdrSettings
 /** La prova della chiavetta passo per passo (circa un secondo). */
 export async function postSdrTest(): Promise<SdrTestReport> {
   return (await (await request('/sdr/test', { method: 'POST' })).json()) as SdrTestReport;
+}
+
+/** «Aggiorna elenco»: rifa' subito l'elenco delle chiavette e ritorna lo stato. */
+export async function postSdrScan(): Promise<SdrStatus> {
+  return (await (await request('/sdr/scan', { method: 'POST' })).json()) as SdrStatus;
+}
+
+/** Avvia o ferma la ricezione (solo da questo PC). */
+export async function postSdrRun(run: boolean): Promise<SdrStatus> {
+  return (await (await request('/sdr/rx', { ...jsonInit({ run }), method: 'POST' })).json()) as SdrStatus;
+}
+
+/** «Invia rapporto SDR»: il pacchetto senza dati personali con la sezione SDR; ritorna il codice breve. */
+export async function postSdrReport(): Promise<{ ok: boolean; code: string }> {
+  return (await (await request('/sdr/report', { method: 'POST' })).json()) as { ok: boolean; code: string };
 }
 
 /** Apre i dispositivi nuovi, li applica e salva solo cio' che e' riuscito. */

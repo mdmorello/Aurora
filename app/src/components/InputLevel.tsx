@@ -7,6 +7,7 @@ import { replyErrorMessage } from '../lib/replyError';
 import { usePrefs } from '../lib/prefs';
 import { useNow } from '../lib/useNow';
 import { useStation } from '../state/station';
+import { SdrOverloadBadge } from '../settings/SdrStatusLine';
 import { VerticalSlider } from './VerticalSlider';
 
 /**
@@ -70,6 +71,7 @@ export function InputLevel({ horizontal = false }: { horizontal?: boolean } = {}
       {/* come in WSJT-X: il livello in dB scritto sotto la barra (valore medio) */}
       <span className="data muted in-level-db">{Math.round(toDb(level.rms)) || 0} dB</span>
       <span className="in-level-state" role={warn ? 'status' : undefined}>{t(`rxl.state.${level.state}` as Key)}</span>
+      <SdrOverloadBadge />
       {note ? <span className="live-note" role="status">{note}</span> : null}
     </div>
   );

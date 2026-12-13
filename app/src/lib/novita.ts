@@ -24,7 +24,28 @@ export const NOVITA_MAX = 40;
  * Voci gia' scritte per la PROSSIMA versione (non ancora pubblicata): non si mostrano. Al rilascio (passi di TASK.md) si spostano in cima a
  * `NOVITA` con versione e data, poi questo elenco torna vuoto. I dizionari olandese e russo le traducono gia' (per impronta del testo inglese).
  */
-export const NOVITA_PROSSIMA: readonly Omit<Novita, 'version' | 'released'>[] = [];
+export const NOVITA_PROSSIMA: readonly Omit<Novita, 'version' | 'released'>[] = [
+  {
+    kind: 'new',
+    featured: true,
+    title: [
+      'SDR RTL-SDR (beta)',
+      'RTL-SDR SDR (beta)',
+      'SDR mit RTL-SDR (Beta)',
+      'SDR RTL-SDR (bêta)',
+      'SDR RTL-SDR (beta)',
+      'SDR RTL-SDR (beta)',
+    ],
+    text: [
+      'Con una chiavetta RTL-SDR collegata al PC Aurora può ricevere da sola, senza radio: la chiavetta segue frequenza e modo e alimenta cascata e decodificatori. È una funzione in prova (beta) e spenta di fabbrica: si accende in Impostazioni › SDR (beta) › Attivazione con «Abilita SDR (beta)»; da spenta Aurora non cerca chiavette e non usa CPU. Provala: se qualcosa non va, premi «Invia rapporto SDR» (Diagnostica) e apri una segnalazione su GitHub con il codice che ricevi.',
+      'With an RTL-SDR dongle connected to the PC, Aurora can receive by itself, without a radio: the dongle follows frequency and mode and feeds the waterfall and decoders. It is a feature in testing (beta) and off from the factory: turn it on in Settings › SDR (beta) › Activation with “Enable SDR (beta)”; when off, Aurora does not look for dongles and uses no CPU. Give it a try: if something goes wrong, press “Send SDR report” (Diagnostics) and open an issue on GitHub with the code you get.',
+      'Mit einem am PC angeschlossenen RTL-SDR-Stick kann Aurora ganz allein empfangen, ohne Funkgerät: Der Stick folgt Frequenz und Modus und speist Wasserfall und Dekoder. Es ist eine Funktion im Test (Beta) und ab Werk aus: Du schaltest sie unter Einstellungen › SDR (Beta) › Aktivierung mit „SDR aktivieren (Beta)“ ein; solange sie aus ist, sucht Aurora keine Sticks und braucht keine CPU. Probier es aus: Wenn etwas nicht klappt, klicke auf „SDR-Bericht senden“ (Diagnose) und eröffne ein Issue auf GitHub mit dem erhaltenen Code.',
+      'Avec une clé RTL-SDR branchée au PC, Aurora peut recevoir toute seule, sans radio : la clé suit fréquence et mode et alimente la cascade et les décodeurs. C’est une fonction en test (bêta) et éteinte d’usine : on l’allume dans Paramètres › SDR (bêta) › Activation avec « Activer le SDR (bêta) » ; éteinte, Aurora ne cherche pas de clés et n’utilise pas de CPU. Essaie-la : si quelque chose ne va pas, appuie sur « Envoyer le rapport SDR » (Diagnostic) et ouvre un signalement sur GitHub avec le code reçu.',
+      'Con un dongle RTL-SDR conectado al PC, Aurora puede recibir por sí sola, sin radio: el dongle sigue frecuencia y modo y alimenta la cascada y los decodificadores. Es una función en pruebas (beta) y apagada de fábrica: se enciende en Ajustes › SDR (beta) › Activación con «Activar SDR (beta)»; apagada, Aurora no busca dongles y no usa CPU. Pruébala: si algo falla, pulsa «Enviar informe SDR» (Diagnóstico) y abre un aviso en GitHub con el código que recibes.',
+      'Com uma pen RTL-SDR ligada ao PC, o Aurora pode receber sozinho, sem rádio: a pen segue frequência e modo e alimenta a cascata e os descodificadores. É uma função em teste (beta) e desligada de fábrica: liga-se em Definições › SDR (beta) › Ativação com «Ativar SDR (beta)»; desligada, o Aurora não procura pens e não usa CPU. Experimenta-a: se algo correr mal, carrega em «Enviar relatório SDR» (Diagnóstico) e abre um pedido no GitHub com o código que recebes.',
+    ],
+  },
+];
 
 export const NOVITA: readonly Novita[] = [
   {

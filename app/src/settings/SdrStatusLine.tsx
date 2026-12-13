@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { getSdrStatus, type SdrStatus } from '../api/client';
+import { getAudioDevices, getSdrStatus, type SdrStatus } from '../api/client';
 import { useT, type Key, type T } from '../i18n';
 import { Message } from './layout';
 
@@ -22,6 +22,10 @@ export function sdrStatusText(s: SdrStatus, t: T): string {
       return t('aud.sdr.retrying', { reason });
     case 'failed':
       return t('aud.sdr.failed', { reason });
+    case 'disabled':
+      return t('aud.sdr.disabled');
+    case 'held':
+      return t('aud.sdr.held');
     default:
       return t('aud.sdr.off');
   }
@@ -33,5 +37,22 @@ export function SdrStatusLine({ input }: { input: string }) {
   const enabled = isSdrInput(input);
   const status = useQuery({ queryKey: ['sdr-status'], queryFn: getSdrStatus, retry: false, refetchInterval: 2000, enabled });
   if (!enabled || !status.data) return null;
-  return <Message kind={status.data.state === 'connected' ? 'note' : 'alert'}>{sdrStatusText(status.data, t)}</Message>;
+  return <Message kind={status.data.state === 'connected' || status.data.state === 'held' ? 'note' : 'alert'}>{sdrStatusText(status.data, t)}</Message>;
+}
+
+/**
+ * «SOVRACCARICO» accanto al livello d'ingresso (barra sotto il waterfall) quando l'ingresso in uso e' la chiavetta RTL-SDR e il segnale
+ * e' troppo forte. Si chiede lo stato solo con l'ingresso RTL-SDR in uso: altrimenti nessuna richiesta.
+ */
+export function SdrOverloadBadge() {
+  const t = useT();
+  const devices = useQuery({ queryKey: ['audio-devices'], queryFn: getAudioDevices, retry: false, staleTime: 30_000 });
+  const enabled = isSdrInput(devices.data?.input_in_use ?? '');
+  const status = useQuery({ queryKey: ['sdr-status'], queryFn: getSdrStatus, retry: false, refetchInterval: 2000, enabled });
+  if (!enabled || !status.data?.overload) return null;
+  return (
+    <span className="sdrb-overload" role="status" title={t('sdrb.overload.text')}>
+      {t('sdrb.overload')}
+    </span>
+  );
 }

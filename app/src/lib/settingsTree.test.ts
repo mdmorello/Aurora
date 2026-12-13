@@ -4,14 +4,21 @@ import { parseRoute } from './route';
 import { allPages, INFO_ID, isKnownNode, LEGACY_IDS, modeNode, OLD_TAB_IDS, resolveNode, settingsNodeFor, SETTINGS_TREE } from './settingsTree';
 
 describe("l'albero delle Impostazioni", () => {
-  it('ha cinque famiglie con i colori della bozza', () => {
+  it('ha sei famiglie con i colori della bozza (SDR in prova subito dopo Stazione)', () => {
     expect(SETTINGS_TREE.map((f) => [f.id, f.color])).toEqual([
       ['station', '#2dd4bf'],
+      ['sdrbeta', '#fb923c'],
       ['modes', '#8e7bff'],
       ['log', '#f5a524'],
       ['look', '#4cc3ff'],
       ['access', '#f472b6'],
     ]);
+  });
+
+  it('la vecchia pagina della chiavetta porta alla voce SDR (beta)', () => {
+    const node = resolveNode('rtlsdr');
+    expect(node.page).toBe('sdron');
+    expect(node.family?.id).toBe('sdrbeta');
   });
 
   it('ha id unici, validi negli indirizzi e con un nome tradotto', () => {

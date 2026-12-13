@@ -366,6 +366,13 @@ html.sw-lock,html.sw-lock body{overflow:hidden}
 .rtl-step--failed .rtl-step-mark, .rtl-step--failed .rtl-step-value { color: var(--danger); }
 .rtl-step--skipped { opacity: .7; }
 .rtl-driver { margin: 6px 0; padding-left: 20px; font-size: 12.5px; line-height: 1.4; display: grid; gap: 4px; }
+/* SDR (beta): etichetta BETA e avviso in cima, sovraccarico, nomi delle chiavette, errori recenti (solo colori del tema) */
+.sdrb-head { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--text); font-size: 12.5px; line-height: 1.4; }
+.sdrb-badge { flex: none; padding: 1px 7px; border-radius: 4px; border: 1px solid var(--warn); color: var(--text); font-size: 11px; font-weight: 800; letter-spacing: .06em; }
+.sdrb-overload { display: inline-block; padding: 0 6px; border-radius: 4px; border: 1px solid var(--danger); color: var(--danger); font-weight: 800; letter-spacing: .04em; }
+.sdrb-dongle { display: grid; gap: 4px; margin-bottom: 6px; }
+.sdrb-dongle .sx-field { max-width: 26rem; }
+.sdrb-errors { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; font-size: 12.5px; max-height: 14rem; overflow: auto; }
 @media (max-width: 760px) {
   .rtl-groups-row { grid-template-columns: 1fr; }
   .rtl-groups-head { display: none; }

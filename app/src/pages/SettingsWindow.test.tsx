@@ -38,7 +38,7 @@ describe('SettingsWindow', () => {
     const families = within(tree())
       .getAllByRole('button')
       .filter((b) => b.hasAttribute('aria-expanded'));
-    expect(families).toHaveLength(5);
+    expect(families).toHaveLength(6);
     for (const f of families) expect(f).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('button', { name: /Informazioni/ })).toHaveAttribute('aria-current', 'page');
     expect(await screen.findByRole('heading', { name: 'AURORA' })).toBeInTheDocument();

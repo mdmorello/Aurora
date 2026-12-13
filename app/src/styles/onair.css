@@ -8192,3 +8192,6 @@ html[data-theme='light'] .freq-picker-menu.glass {
 .decode-where .w-km.w-km--est {
   font-style: italic;
 }
+
+/* SDR (beta): segnale troppo forte all'ingresso della chiavetta, accanto al livello d'ingresso */
+.in-level .sdrb-overload { display: inline-block; padding: 0 4px; border-radius: 4px; border: 1px solid var(--danger); color: var(--danger); font-size: 10px; font-weight: 800; letter-spacing: .04em; }
