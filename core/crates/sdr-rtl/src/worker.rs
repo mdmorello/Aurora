@@ -5,7 +5,7 @@
 //! nella presa basta a ripartire. Un arresto imprevisto del pilota (panic) non porta giu' Aurora: si ferma solo questo thread.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -100,6 +100,64 @@ impl RxConfig {
     }
 }
 
+/// Le misure del ricevitore in corsa, scritte a ogni blocco letto e lette da chi mostra lo stato (senza lucchetti).
+#[derive(Debug, Default)]
+pub struct RxStats {
+    /// Campioni IQ letti dall'avvio (crescono finche' la chiavetta manda dati).
+    samples: AtomicU64,
+    /// Potenza media dell'IQ dell'ultimo blocco, in dBFS (bit di un `f32`).
+    level_dbfs: AtomicU32,
+    /// Parte dei campioni dell'ultimo blocco al limite del convertitore (bit di un `f32`, 0-1).
+    clipped: AtomicU32,
+}
+
+impl RxStats {
+    /// Campioni letti finora.
+    pub fn samples(&self) -> u64 {
+        self.samples.load(Ordering::Relaxed)
+    }
+
+    /// Livello dell'ultimo blocco (dBFS) e parte dei campioni al limite; `None` prima del primo blocco.
+    pub fn level(&self) -> Option<(f32, f32)> {
+        if self.samples() == 0 {
+            return None;
+        }
+        Some((f32::from_bits(self.level_dbfs.load(Ordering::Relaxed)), f32::from_bits(self.clipped.load(Ordering::Relaxed))))
+    }
+
+    /// Registra un blocco letto.
+    pub fn record(&self, block: &[Complex32]) {
+        if block.is_empty() {
+            return;
+        }
+        let (dbfs, clipped) = iq_level(block);
+        self.level_dbfs.store(dbfs.to_bits(), Ordering::Relaxed);
+        self.clipped.store(clipped.to_bits(), Ordering::Relaxed);
+        self.samples.fetch_add(block.len() as u64, Ordering::Relaxed);
+    }
+}
+
+/// Sopra questo valore (in modulo, per I o Q) un campione e' al limite del convertitore a 8 bit della chiavetta.
+pub const CLIP_AT: f32 = 0.99;
+
+/// Il livello di un blocco IQ: potenza media in dBFS (0 dBFS = un'onda piena) e parte dei campioni al limite (0-1).
+pub fn iq_level(block: &[Complex32]) -> (f32, f32) {
+    if block.is_empty() {
+        return (-120.0, 0.0);
+    }
+    let mut power = 0.0f64;
+    let mut clipped = 0usize;
+    for z in block {
+        power += f64::from(z.re * z.re + z.im * z.im);
+        if z.re.abs() >= CLIP_AT || z.im.abs() >= CLIP_AT {
+            clipped += 1;
+        }
+    }
+    let mean = power / block.len() as f64;
+    let dbfs = if mean > 1e-12 { (10.0 * mean.log10()) as f32 } else { -120.0 };
+    (dbfs.max(-120.0), clipped as f32 / block.len() as f32)
+}
+
 /// I comandi al ricevitore in corsa.
 #[derive(Clone, Debug, PartialEq)]
 pub enum RxCommand {
@@ -115,6 +173,7 @@ pub enum RxCommand {
 /// Il ricevitore in corsa; si ferma con `stop` o quando viene lasciato cadere.
 pub struct RxHandle {
     stop: Arc<AtomicBool>,
+    stats: Arc<RxStats>,
     commands: Sender<RxCommand>,
     done: Receiver<()>,
     thread: Option<JoinHandle<()>>,
@@ -124,6 +183,11 @@ impl RxHandle {
     /// Manda un comando (non aspetta: lo esegue il thread alla prossima lettura).
     pub fn send(&self, cmd: RxCommand) {
         let _ = self.commands.send(cmd);
+    }
+
+    /// Le misure del ricevitore (livello, campioni letti).
+    pub fn stats(&self) -> Arc<RxStats> {
+        Arc::clone(&self.stats)
     }
 
     /// Ferma il thread. Se resta bloccato nel pilota oltre qualche secondo lo si lascia andare da solo, senza aspettarlo.
@@ -161,6 +225,8 @@ pub fn start(
     let (cmd_tx, cmd_rx) = mpsc::channel();
     let (done_tx, done_rx) = mpsc::channel();
     let stop_thread = Arc::clone(&stop);
+    let stats = Arc::new(RxStats::default());
+    let stats_thread = Arc::clone(&stats);
     let thread = std::thread::Builder::new()
         .name("sdr-rx".into())
         .spawn(move || {
@@ -173,6 +239,7 @@ pub fn start(
                     &status_inner,
                     &stop_thread,
                     &cmd_rx,
+                    &stats_thread,
                 )
             }));
             match result {
@@ -186,6 +253,7 @@ pub fn start(
         .map_err(|e| e.to_string())?;
     Ok(RxHandle {
         stop,
+        stats,
         commands: cmd_tx,
         done: done_rx,
         thread: Some(thread),
@@ -260,6 +328,7 @@ fn run(
     status: &StatusSink,
     stop: &AtomicBool,
     commands: &Receiver<RxCommand>,
+    stats: &RxStats,
 ) {
     let mut chain = match RxChain::new(config.chain()) {
         Ok(c) => c,
@@ -328,6 +397,7 @@ fn run(
             match source.read(&mut buf, READ_TIMEOUT) {
                 Ok(0) => {}
                 Ok(n) => {
+                    stats.record(&buf[..n]);
                     out.clear();
                     chain.process(&buf[..n], &mut out);
                     if !out.is_empty() {
@@ -347,5 +417,36 @@ fn run(
                 sleep_unless_stopped(RETRY_EVERY, stop);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_level_of_a_block_is_in_dbfs_and_counts_the_clipped_samples() {
+        // onda piena: 0 dBFS; a meta' ampiezza: -6 dBFS; nessun campione al limite
+        let full: Vec<Complex32> = (0..1000).map(|k| Complex32::from_polar(0.98, k as f32 * 0.1)).collect();
+        let (db, clip) = iq_level(&full);
+        assert!((db - 20.0 * 0.98f32.log10()).abs() < 0.01, "{db}");
+        assert_eq!(clip, 0.0);
+        let half: Vec<Complex32> = full.iter().map(|z| z * 0.5).collect();
+        assert!((iq_level(&half).0 - (db - 6.02)).abs() < 0.05);
+        // un campione su dieci al limite
+        let mut hot = half.clone();
+        for z in hot.iter_mut().step_by(10) {
+            *z = Complex32::new(1.0, 0.0);
+        }
+        assert!((iq_level(&hot).1 - 0.1).abs() < 1e-6);
+        assert_eq!(iq_level(&[]).0, -120.0);
+        assert_eq!(iq_level(&[Complex32::new(0.0, 0.0); 8]).0, -120.0);
+        let stats = RxStats::default();
+        assert_eq!(stats.level(), None, "niente misura prima del primo blocco");
+        stats.record(&half);
+        stats.record(&half);
+        assert_eq!(stats.samples(), 2000);
+        let (lv, cl) = stats.level().unwrap();
+        assert!((lv - iq_level(&half).0).abs() < 1e-6 && cl == 0.0);
     }
 }

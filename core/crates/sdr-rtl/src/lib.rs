@@ -6,7 +6,7 @@
 //! - [`worker`]: il thread di ricezione, che apre la chiavetta, gestisce lo scollegamento a caldo e consegna l'audio a 48 kHz
 //!   nella stessa forma dell'ingresso TCI (`Fn(&[f32], u32)`).
 //!
-//! Non e' ancora collegato all'interfaccia ne' alle Impostazioni.
+//! Lo usa l'ingresso «RTL-SDR» di Aurora (`aurora/src/sdr_input.rs`).
 
 pub mod dsp;
 pub mod fake;
@@ -14,8 +14,10 @@ pub mod rtl;
 pub mod source;
 pub mod worker;
 
+/// Il campione IQ complesso usato da sorgenti e catena.
+pub use num_complex::Complex32;
 pub use dsp::{AUDIO_RATE, AgcMode, ChainConfig, Mode, Passband, RxChain};
 pub use source::{
     DeviceEntry, DeviceSelector, Gain, IqSource, SdrError, SourceFactory, SourceInfo, Tuning,
 };
-pub use worker::{AudioSink, RxCommand, RxConfig, RxHandle, RxStatus, StatusSink, start};
+pub use worker::{AudioSink, CLIP_AT, RxCommand, RxConfig, RxHandle, RxStats, RxStatus, StatusSink, iq_level, start};
