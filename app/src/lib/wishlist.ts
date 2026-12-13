@@ -61,6 +61,11 @@ export function senderOf(text: string): { call: string; grid: string | null } | 
   const tokens = text.trim().toUpperCase().split(/\s+/).filter((t) => t !== '');
   if (tokens.length < 2) return null;
   const last = tokens[tokens.length - 1]!;
+  // WSPR: «NOMINATIVO LOCATORE POTENZA» (es. «N8VIM FN42 37»): chi trasmette e' il primo; il locatore non e' un nominativo
+  // (prima «FN42» veniva preso per un nominativo francese, e il paese risultava Francia)
+  if (tokens.length === 3 && /^\d{1,2}$/.test(last) && /^[A-R]{2}\d{2}([A-X]{2})?$/.test(tokens[1]!) && CALL_LIKE.test(tokens[0]!) && /\d/.test(tokens[0]!)) {
+    return { call: tokens[0]!, grid: tokens[1]!.slice(0, 4) };
+  }
   if (tokens.length >= 3 && last !== 'RR73' && GRID4.test(last)) {
     const call = tokens[tokens.length - 2]!;
     return CALL_LIKE.test(call) && /\d/.test(call) ? { call, grid: last } : null;

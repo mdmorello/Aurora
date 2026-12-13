@@ -34,6 +34,9 @@ describe('senderOf', () => {
     expect(senderOf('CQ K1ABC FN42')).toEqual({ call: 'K1ABC', grid: 'FN42' });
     expect(senderOf('CQ DX K1ABC FN42')).toEqual({ call: 'K1ABC', grid: 'FN42' });
     expect(senderOf('K1ABC G0XYZ IO91')).toEqual({ call: 'G0XYZ', grid: 'IO91' });
+    // WSPR: il mittente e' il primo nominativo, il locatore non e' un nominativo
+    expect(senderOf('N8VIM FN42 37')).toEqual({ call: 'N8VIM', grid: 'FN42' });
+    expect(senderOf('IU3ABC IO91WM 23')).toEqual({ call: 'IU3ABC', grid: 'IO91' });
     expect(senderOf('CQ K1ABC')).toEqual({ call: 'K1ABC', grid: null });
     expect(senderOf('K1ABC G0XYZ -12')).toEqual({ call: 'G0XYZ', grid: null });
     expect(senderOf('K1ABC G0XYZ RR73')).toEqual({ call: 'G0XYZ', grid: null });
