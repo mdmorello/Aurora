@@ -459,12 +459,12 @@ export const GUIDE: readonly GuideChapter[] = [
         id: 'sstv',
         title: ['Immagini in SSTV', 'Pictures in SSTV', 'Bilder in SSTV', 'Images en SSTV', 'Imágenes en SSTV', 'Imagens em SSTV'],
         text: [
-          'La pagina [[nav.sstv]] riceve e trasmette immagini (Martin, Scottie, Robot, PD, Wraase) con la stessa scheda audio e lo stesso PTT dell’FT8, senza disturbarlo.',
-          'The [[nav.sstv]] page receives and sends pictures (Martin, Scottie, Robot, PD, Wraase) with the same sound card and PTT as FT8, without disturbing it.',
-          'Die Seite [[nav.sstv]] empfängt und sendet Bilder (Martin, Scottie, Robot, PD, Wraase) mit derselben Soundkarte und PTT wie FT8, ohne es zu stören.',
-          'La page [[nav.sstv]] reçoit et émet des images (Martin, Scottie, Robot, PD, Wraase) avec la même carte son et le même PTT que le FT8, sans le déranger.',
-          'La página [[nav.sstv]] recibe y transmite imágenes (Martin, Scottie, Robot, PD, Wraase) con la misma tarjeta de sonido y el mismo PTT que el FT8, sin molestarlo.',
-          'A página [[nav.sstv]] recebe e transmite imagens (Martin, Scottie, Robot, PD, Wraase) com a mesma placa de som e o mesmo PTT do FT8, sem o perturbar.',
+          'La pagina [[nav.sstv]] riceve e trasmette immagini (Martin, Scottie, Robot, PD, Wraase, MP73) con la stessa scheda audio e lo stesso PTT dell’FT8, senza disturbarlo.',
+          'The [[nav.sstv]] page receives and sends pictures (Martin, Scottie, Robot, PD, Wraase, MP73) with the same sound card and PTT as FT8, without disturbing it.',
+          'Die Seite [[nav.sstv]] empfängt und sendet Bilder (Martin, Scottie, Robot, PD, Wraase, MP73) mit derselben Soundkarte und PTT wie FT8, ohne es zu stören.',
+          'La page [[nav.sstv]] reçoit et émet des images (Martin, Scottie, Robot, PD, Wraase, MP73) avec la même carte son et le même PTT que le FT8, sans le déranger.',
+          'La página [[nav.sstv]] recibe y transmite imágenes (Martin, Scottie, Robot, PD, Wraase, MP73) con la misma tarjeta de sonido y el mismo PTT que el FT8, sin molestarlo.',
+          'A página [[nav.sstv]] recebe e transmite imagens (Martin, Scottie, Robot, PD, Wraase, MP73) com a mesma placa de som e o mesmo PTT do FT8, sem o perturbar.',
         ],
         steps: [
           [
