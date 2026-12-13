@@ -30,6 +30,10 @@ mdns-sd = "0.22.0"
 if-addrs = "0.15.0"
 utoipa = "6.0.0"
 
+# il ricevitore SDR: le prove fanno passare secondi di IQ a 2,4 Msps nella catena
+[profile.dev.package.sdr-rtl]
+opt-level = 2
+
 # l'SSTV elabora minuti di audio: anche in debug (e nelle prove) va ottimizzato
 [profile.dev.package.mode-sstv]
 opt-level = 2

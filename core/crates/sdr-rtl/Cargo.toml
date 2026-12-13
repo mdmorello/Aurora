@@ -1,0 +1,19 @@
+[package]
+name = "sdr-rtl"
+description = "Ricevitore SDR di Aurora: pilota della chiavetta RTL-SDR, catena DSP (mixer, decimazione, demodulatori USB/LSB/AM/FM, AGC) e uscita audio a 48 kHz"
+edition.workspace = true
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+# pilota della chiavetta (RTL2832U con R820T/R828D, V3 e V4) in Rust puro sopra nusb: WinUSB su Windows, usbfs su Linux.
+# Versione fissata: il comportamento (soglie del campionamento diretto, errori) e' stato verificato su questa.
+rtlsdr-nusb = "=0.3.1"
+num-complex = "0.4"
+tracing = { workspace = true }
+
+[dev-dependencies]
+# la prova da capo a fondo: un segnale FT8 sintetico in USB deve uscire decodificato dal decodificatore di Aurora
+ft8 = { path = "../ft8" }

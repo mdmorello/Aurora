@@ -1,0 +1,21 @@
+//! Ricevitore SDR di Aurora per le chiavette RTL-SDR.
+//!
+//! - [`source`]: il tratto [`IqSource`] comune alla chiavetta vera ([`rtl`]) e alle sorgenti finte ([`fake`]: generatore
+//!   sintetico e file IQ), cosi' tutto si prova senza hardware;
+//! - [`dsp`]: mixer, decimazione 2,4 Msps -> 48 kHz con filtri che conservano lo stato, demodulatori USB/LSB/AM/FM, AGC;
+//! - [`worker`]: il thread di ricezione, che apre la chiavetta, gestisce lo scollegamento a caldo e consegna l'audio a 48 kHz
+//!   nella stessa forma dell'ingresso TCI (`Fn(&[f32], u32)`).
+//!
+//! Non e' ancora collegato all'interfaccia ne' alle Impostazioni.
+
+pub mod dsp;
+pub mod fake;
+pub mod rtl;
+pub mod source;
+pub mod worker;
+
+pub use dsp::{AUDIO_RATE, AgcMode, ChainConfig, Mode, Passband, RxChain};
+pub use source::{
+    DeviceEntry, DeviceSelector, Gain, IqSource, SdrError, SourceFactory, SourceInfo, Tuning,
+};
+pub use worker::{AudioSink, RxCommand, RxConfig, RxHandle, RxStatus, StatusSink, start};
