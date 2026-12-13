@@ -57,6 +57,8 @@ pub struct CpalBackend {
     pub events: broadcast::Sender<Event>,
     /// La radio: con il CAT su TCI o su Cat4OM ingresso e uscita possono essere l'audio che arriva in rete con il CAT.
     pub cat: Option<Arc<rig_control::cat::CatService>>,
+    /// La chiavetta RTL-SDR collegata al PC (ingresso «RTL-SDR (nome)»): un ricevitore che non passa dal CAT.
+    pub sdr: Option<Arc<crate::sdr_input::SdrManager>>,
 }
 
 /// L'audio che non passa da una scheda ma dal collegamento del CAT: il flusso della SDR (TCI) o l'audio in rete di Cat4OM.
@@ -113,9 +115,9 @@ pub fn is_tci_device(hint: Option<&str>, name: &str) -> bool {
     hint.is_some_and(|h| h.trim().eq_ignore_ascii_case(name))
 }
 
-/// L'ingresso non e' una scheda di Windows ma l'audio del CAT (TCI o Cat4OM): niente volume di registrazione da regolare.
+/// L'ingresso non e' una scheda di Windows ma l'audio del CAT (TCI o Cat4OM) o della chiavetta RTL-SDR: niente volume di registrazione da regolare.
 pub fn is_network_input(hint: Option<&str>) -> bool {
-    NetAudio::ALL.iter().any(|k| is_tci_device(hint, k.input_name()))
+    NetAudio::ALL.iter().any(|k| is_tci_device(hint, k.input_name())) || crate::sdr_input::is_sdr_input(hint)
 }
 
 /// L'uscita non e' una scheda di Windows ma l'audio del CAT (TCI o Cat4OM): la potenza si regola nella radio o nella SDR.
@@ -211,6 +213,12 @@ impl Backend for CpalBackend {
                 list.insert(0, AudioDevice { name: kind.input_name().to_string(), channels: 1, is_default: false });
             }
         }
+        // le chiavette RTL-SDR collegate adesso (dall'elenco gia' pronto: qui non si aspetta l'USB)
+        if let Some(sdr) = &self.sdr {
+            for name in sdr.input_names().into_iter().rev() {
+                list.insert(0, AudioDevice { name, channels: 1, is_default: false });
+            }
+        }
         list
     }
 
@@ -225,6 +233,11 @@ impl Backend for CpalBackend {
     }
 
     fn open_input(&self, hint: Option<&str>, channel: Arc<AtomicU8>, tap: audio_spectrum::queue::AudioSender) -> Result<Box<dyn InputStream>, String> {
+        if crate::sdr_input::is_sdr_input(hint) {
+            let sdr = self.sdr.as_ref().ok_or("ingresso RTL-SDR non disponibile")?;
+            // anche senza chiavetta nella presa l'ingresso si apre: il ricevitore riprova da solo e lo stato lo dice
+            return sdr.open(hint.unwrap_or(crate::sdr_input::SDR_INPUT_PREFIX), self.rows.clone(), self.events.clone(), tap);
+        }
         if let Some(kind) = NetAudio::ALL.into_iter().find(|k| is_tci_device(hint, k.input_name())) {
             let cat = self.net_cat(kind).ok_or(kind.needs_cat(true))?;
             // lo stesso ingresso del TCI: blocchi mono alla frequenza del server, portati a 12 kHz dal decodificatore
@@ -784,7 +797,7 @@ mod tests {
         // senza CAT nessun audio di rete nell'elenco e la scelta dice cosa manca
         let (rows, _) = broadcast::channel(4);
         let (events, _) = broadcast::channel(4);
-        let backend = CpalBackend { rows, events, cat: None };
+        let backend = CpalBackend { rows, events, cat: None, sdr: None };
         let (tap, _rx) = audio_spectrum::queue::channel(1.0);
         let refused = backend.open_input(Some("Cat4OM (audio in rete)"), Arc::new(AtomicU8::new(0)), tap).err();
         assert_eq!(refused.as_deref(), Some("ingresso Cat4OM: scegli prima Cat4OM in Impostazioni › Stazione › Radio"));

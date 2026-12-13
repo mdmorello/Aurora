@@ -21,6 +21,7 @@ pub mod last_dial;
 pub mod lorenzo_phone;
 pub mod online;
 pub mod rapporti;
+pub mod sdr_input;
 pub mod support;
 pub mod updates;
 pub mod wanted;
@@ -3449,6 +3450,13 @@ pub async fn run(
             tracing::error!("passaggio dell'audio verso l'SSTV non avviato: {e}");
         }
     }
+    // la chiavetta RTL-SDR come ingresso audio (solo con il motore proprio): elenco in un thread, sintonia dallo stato della stazione
+    let sdr_manager: Option<Arc<sdr_input::SdrManager>> = engine_settings.as_ref().map(|_| {
+        let sdr = sdr_input::SdrManager::system(&config.data_dir);
+        sdr.start_device_scan();
+        sdr.follow(&bus.events());
+        sdr
+    });
     let audio_manager: Option<Arc<audio_control::AudioManager>> = engine_settings.as_ref().map(|store| {
         let level = input_level.clone();
         let hook: audio_control::InputHook = Arc::new(move |name| {
@@ -3461,7 +3469,7 @@ pub async fn run(
                 }
             }
         });
-        let backend = Arc::new(audio_control::CpalBackend { rows: bus.spectrum(), events: bus.events(), cat: Some(Arc::clone(&cat)) });
+        let backend = Arc::new(audio_control::CpalBackend { rows: bus.spectrum(), events: bus.events(), cat: Some(Arc::clone(&cat)), sdr: sdr_manager.clone() });
         audio_control::AudioManager::new(backend, native_tx.clone(), store.audio(), config.audio_device.clone(), config.audio_out_device.clone(), &config.data_dir, hook)
     });
     let state = match (&engine_settings, &audio_manager) {
@@ -3470,6 +3478,10 @@ pub async fn run(
             state.with_engine_settings(Arc::clone(store)).with_audio(Arc::clone(manager) as Arc<dyn remote_api::audio_api::AudioControl>)
         }
         _ => state,
+    };
+    let state = match &sdr_manager {
+        Some(sdr) => state.with_sdr(Arc::clone(sdr) as Arc<dyn remote_api::sdr_api::SdrControl>),
+        None => state,
     };
     // scarico delle conferme da LoTW (pagina «LoTW» delle Impostazioni): solo con le impostazioni del motore proprio, spento di fabbrica
     let state = if state.engine_settings.is_some() {

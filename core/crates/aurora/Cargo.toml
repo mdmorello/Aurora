@@ -47,6 +47,8 @@ mode-wefax = { path = "../mode-wefax" }
 mode-digi = { path = "../mode-digi" }
 mode-sat = { path = "../mode-sat" }
 contest = { path = "../contest" }
+# il ricevitore SDR diretto: la chiavetta RTL-SDR come ingresso audio
+sdr-rtl = { path = "../sdr-rtl" }
 tokio = { workspace = true }
 serde_json = { workspace = true }
 serde = { workspace = true }
@@ -64,6 +66,8 @@ getrandom = { workspace = true }
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_SystemInformation", "Win32_System_Time", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_System_Threading"] }
 
 [dev-dependencies]
+# la prova dell'ingresso RTL-SDR decodifica un FT8 sintetico
+ft8 = { path = "../ft8" }
 serde_json = { workspace = true }
 tokio-tungstenite = { workspace = true }
 futures-util = { workspace = true }
