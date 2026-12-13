@@ -8,6 +8,7 @@
 
 ### Corretto
 
+- Telefono: Aurora chiedeva spesso una nuova associazione anche con lo stesso indirizzo del PC, perche' il browser del telefono a volte perde il cookie. Ora dopo l'associazione il telefono tiene anche una copia della chiave e, se il cookie manca, il PC lo rimette da solo (finche' il dispositivo non viene tolto da «Dispositivi associati»). Vale per le associazioni fatte da questa versione in poi. Non provato con un telefono vero.
 - Menu in alto: la voce scelta (FT8 · FT4 · WSPR, VHF, Digimodi...) ha ora lo sfondo pieno e ben colorato, in tema scuro e chiaro, con il pallino bianco; prima il colore era troppo debole e non si capiva quale fosse. Corretto sulle regole CSS, non visto a schermo.
 - Elenchi di decodifica (Attivita' di banda, Finestra RX): nelle righe con lo sfondo chiesto da un programma collegato (Highlight Callsign) il nome del paese, l'ora, DT e frequenza restavano chiari e non si leggevano sul fondo chiaro; ora prendono il colore a contrasto come il resto della riga. Corretto sulle regole CSS, non visto in un'installazione vera.
 
