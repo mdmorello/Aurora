@@ -4,6 +4,7 @@ import { GUIDE_PRIMI_AIUTI, GUIDE_PRIMI_QSO, GUIDE_PRIMI_RADIO } from './guide-p
 import { GUIDE_PAGINE } from './guide-pagine';
 import { GUIDE_TESTUALI } from './guide-testuali';
 import { GUIDE_STATION } from './guide-station';
+import { GUIDE_RTLSDR } from './guide-rtlsdr';
 import { GUIDE_MODI1 } from './guide-modi1';
 import { GUIDE_MODI2 } from './guide-modi2';
 import { GUIDE_TESTO } from './guide-testo';
@@ -2148,7 +2149,8 @@ export const GUIDE: readonly GuideChapter[] = [
   {
     id: 'set-station',
     title: ['Impostazioni: Stazione','Settings: Station','Einstellungen: Station','Réglages : Station','Ajustes: Estación','Definições: Estação'],
-    sections: GUIDE_STATION,
+    // la chiavetta RTL-SDR subito dopo l'Audio, come la sua pagina nelle Impostazioni
+    sections: [...GUIDE_STATION.slice(0, GUIDE_STATION.findIndex((s) => s.id === 's-audio-levels') + 1), ...GUIDE_RTLSDR, ...GUIDE_STATION.slice(GUIDE_STATION.findIndex((s) => s.id === 's-audio-levels') + 1)],
   },
   {
     id: 'set-modes',
