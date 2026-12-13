@@ -173,3 +173,24 @@ fn exists_is_false_after_revoke() {
     s.revoke(id).unwrap();
     assert!(!s.exists(id));
 }
+
+#[test]
+fn malformed_tokens_never_verify() {
+    let (s, _) = store();
+    let token = s.finish_pairing(&s.start_pairing().unwrap().code, "iPhone").unwrap();
+    let t = &token.0;
+    for bad in [&t[..63], &format!("{t}0"), &format!("{}g", &t[..63]), &format!("{}'", &t[..63]), &format!(" {}", &t[1..])] {
+        assert!(s.verify(bad).is_none(), "{bad}");
+    }
+    assert!(s.verify(t).is_some());
+}
+
+#[test]
+fn the_token_has_no_server_side_expiry_only_revocation_ends_it() {
+    let (s, clock) = store();
+    let token = s.finish_pairing(&s.start_pairing().unwrap().code, "iPhone").unwrap();
+    clock.advance(2 * 365 * 24 * 3600);
+    let id = s.verify(&token.0).unwrap();
+    s.revoke(id).unwrap();
+    assert!(s.verify(&token.0).is_none());
+}

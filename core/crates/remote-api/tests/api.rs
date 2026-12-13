@@ -60,12 +60,16 @@ async fn pair_flow_sets_httponly_samesite_cookie() {
 
     let body = format!(r#"{{"code":"{code}","device_name":"iPhone"}}"#);
     let fin = call(&app, req(Method::POST, "/api/v1/pair/finish").json(&body)).await;
-    status_is(&fin, StatusCode::NO_CONTENT);
+    status_is(&fin, StatusCode::OK);
+    assert_eq!(fin.headers().get(header::CACHE_CONTROL).unwrap(), "no-store");
     let set_cookie = fin.headers().get(header::SET_COOKIE).unwrap().to_str().unwrap().to_string();
     assert!(set_cookie.starts_with("aurora_session="));
     assert!(set_cookie.contains("HttpOnly"));
     assert!(set_cookie.contains("SameSite=Strict"));
     assert!(!set_cookie.contains("Secure"), "Secure solo se richiesto dalla configurazione");
+    // la copia del token per il telefono e' la stessa del cookie
+    let saved = body_json(fin).await["token"].as_str().unwrap().to_string();
+    assert_eq!(set_cookie.split(';').next().unwrap(), format!("aurora_session={saved}"));
 
     let cookie = set_cookie.split(';').next().unwrap().to_string();
     let list = call(&app, req(Method::GET, "/api/v1/devices").cookie(&cookie)).await;
@@ -199,6 +203,59 @@ async fn revoked_device_gets_401() {
     let resp = call(&app, req(Method::DELETE, &format!("/api/v1/devices/{}", id.0)).cookie(&cookie)).await;
     status_is(&resp, StatusCode::NO_CONTENT);
     status_is(&call(&app, req(Method::GET, "/api/v1/devices").cookie(&cookie)).await, StatusCode::UNAUTHORIZED);
+}
+
+fn restore_body(token: &str) -> String {
+    format!(r#"{{"token":"{token}"}}"#)
+}
+
+#[tokio::test]
+async fn restore_with_a_valid_token_sets_the_cookie_again() {
+    let s = state();
+    let token = token_for(&s);
+    let app = router(&s);
+    let resp = call(&app, req(Method::POST, "/api/v1/pair/restore").json(&restore_body(&token))).await;
+    status_is(&resp, StatusCode::NO_CONTENT);
+    let set_cookie = resp.headers().get(header::SET_COOKIE).unwrap().to_str().unwrap().to_string();
+    assert!(set_cookie.starts_with(&format!("aurora_session={token};")));
+    assert!(set_cookie.contains("HttpOnly") && set_cookie.contains("SameSite=Strict") && set_cookie.contains("Max-Age=31536000"));
+    let cookie = set_cookie.split(';').next().unwrap().to_string();
+    status_is(&call(&app, req(Method::GET, "/api/v1/devices").cookie(&cookie)).await, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn restore_with_a_revoked_token_is_401_without_cookie() {
+    let s = state();
+    let token = token_for(&s);
+    let id = s.auth.verify(&token).unwrap();
+    s.auth.revoke(id).unwrap();
+    let resp = call(&router(&s), req(Method::POST, "/api/v1/pair/restore").json(&restore_body(&token))).await;
+    status_is(&resp, StatusCode::UNAUTHORIZED);
+    assert!(resp.headers().get(header::SET_COOKIE).is_none());
+}
+
+#[tokio::test]
+async fn restore_with_unknown_or_malformed_token_is_401() {
+    let s = state();
+    let app = router(&s);
+    for bad in ["a".repeat(64), "abc".to_string(), String::new(), format!("{}\\r\\nSet-Cookie: x=1", "a".repeat(64))] {
+        let resp = call(&app, req(Method::POST, "/api/v1/pair/restore").json(&restore_body(&bad))).await;
+        status_is(&resp, StatusCode::UNAUTHORIZED);
+        assert!(resp.headers().get(header::SET_COOKIE).is_none());
+    }
+    let resp = call(&app, req(Method::POST, "/api/v1/pair/restore").json("{}")).await;
+    assert!(resp.status().is_client_error());
+}
+
+#[tokio::test]
+async fn restore_from_another_site_is_403() {
+    let s = state();
+    let token = token_for(&s);
+    let resp = call(&router(&s), req(Method::POST, "/api/v1/pair/restore").json(&restore_body(&token)).header("host", "192.168.1.20:8787").header("origin", "https://evil.example")).await;
+    status_is(&resp, StatusCode::FORBIDDEN);
+    assert!(resp.headers().get(header::SET_COOKIE).is_none());
+    let resp = call(&router(&s), req(Method::POST, "/api/v1/pair/restore").json(&restore_body(&token)).header("host", "192.168.1.20:8787").header("origin", "http://192.168.1.20:8787")).await;
+    status_is(&resp, StatusCode::NO_CONTENT);
 }
 
 #[tokio::test]
