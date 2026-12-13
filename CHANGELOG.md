@@ -2,6 +2,10 @@
 
 ## Non rilasciato
 
+### Aggiunto
+
+- SSTV: nuovo modo MP73 (famiglia MP di MMSSTV, usato in FM su 2 m, 145.500 MHz; richiesta di Les, #189), in ricezione e trasmissione: 320x256 a colori, righe a coppie come i PD (sincronismo 9 ms, 140 ms per canale), circa 73 s, con il VIS esteso a 16 bit di MMSSTV.
+
 ## 1.6.15 - 2026-12-12
 
 ### Aggiunto
