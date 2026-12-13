@@ -61,16 +61,19 @@ html[data-bozza] .app-nav a::before {
 html[data-bozza] .app-nav a:hover { background: linear-gradient(135deg, rgba(142, 123, 255, .16), rgba(39, 214, 245, .10)); border-color: #27d6f5; color: var(--text); }
 html[data-bozza] .app-nav a.glass--on,
 html[data-bozza] .app-nav a[aria-current='page'] {
-  background: linear-gradient(135deg, rgba(142, 123, 255, .34), rgba(44, 245, 164, .16)); border: 1px solid #8e7bff; border-image: none; color: #fff; font-weight: 700;
-  box-shadow: 0 0 12px -3px rgba(142, 123, 255, .7);
+  /* la voce scelta: sfondo pieno e ben colorato, si capisce a colpo d'occhio qual e' */
+  background: linear-gradient(135deg, #6f58e8, #1fa57e); border: 1px solid #c3b8ff; border-image: none; color: #fff; font-weight: 700;
+  box-shadow: 0 0 12px -2px rgba(142, 123, 255, .8);
 }
 html[data-bozza] .app-nav a.glass--on::before,
-html[data-bozza] .app-nav a[aria-current='page']::before { box-shadow: 0 0 0 2px rgba(142, 123, 255, .4), 0 0 9px rgba(44, 245, 164, .8); }
+html[data-bozza] .app-nav a[aria-current='page']::before { background: #fff !important; box-shadow: 0 0 0 2px rgba(255, 255, 255, .35), 0 0 8px rgba(255, 255, 255, .8); }
 html[data-bozza][data-theme='light'] .app-nav a { background: #ffffff; border-color: #7a8aa6; color: #0b1322; }
 html[data-bozza][data-theme='light'] .app-nav a::before { background: linear-gradient(135deg, #0b9a6a, #1f8fd0 55%, #5b45d6); box-shadow: none; }
 html[data-bozza][data-theme='light'] .app-nav a:hover { background: linear-gradient(135deg, rgba(91, 69, 214, .12), rgba(11, 127, 117, .10)); border-color: #5b45d6; }
 html[data-bozza][data-theme='light'] .app-nav a.glass--on,
-html[data-bozza][data-theme='light'] .app-nav a[aria-current='page'] { background: linear-gradient(135deg, rgba(91, 69, 214, .22), rgba(11, 127, 117, .14)); border-color: #5b45d6; color: #0b1322; box-shadow: none; }
+html[data-bozza][data-theme='light'] .app-nav a[aria-current='page'] { background: linear-gradient(135deg, #5b45d6, #0b8a78); border-color: #3b2aa8; color: #fff; box-shadow: none; }
+html[data-bozza][data-theme='light'] .app-nav a.glass--on::before,
+html[data-bozza][data-theme='light'] .app-nav a[aria-current='page']::before { background: #fff !important; box-shadow: none; }
 
 /* nessuna ombra sui pulsanti (a riposo, al passaggio del mouse, premuti, in primo piano) */
 html[data-bozza] button,

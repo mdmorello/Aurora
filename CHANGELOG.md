@@ -8,6 +8,7 @@
 
 ### Corretto
 
+- Menu in alto: la voce scelta (FT8 · FT4 · WSPR, VHF, Digimodi...) ha ora lo sfondo pieno e ben colorato, in tema scuro e chiaro, con il pallino bianco; prima il colore era troppo debole e non si capiva quale fosse. Corretto sulle regole CSS, non visto a schermo.
 - Elenchi di decodifica (Attivita' di banda, Finestra RX): nelle righe con lo sfondo chiesto da un programma collegato (Highlight Callsign) il nome del paese, l'ora, DT e frequenza restavano chiari e non si leggevano sul fondo chiaro; ora prendono il colore a contrasto come il resto della riga. Corretto sulle regole CSS, non visto in un'installazione vera.
 
 ## 1.6.15 - 2026-12-12
