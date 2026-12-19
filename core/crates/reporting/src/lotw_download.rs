@@ -112,10 +112,25 @@ fn html_message(text: &str) -> String {
     if joined.is_empty() { "pagina d'errore senza testo".to_string() } else { joined.chars().take(120).collect() }
 }
 
+/// Lo «Status Report» che LoTW restituisce per la prova d'accesso (solo `login`/`password`,
+/// senza `qso_query`): niente `<eoh>`, ma il rapporto generato per l'utente con `<APP_LoTW_EOF>`.
+/// Una credenziale sbagliata torna invece una pagina HTML d'errore, senza quei marcatori.
+fn is_access_status_report(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    lower.contains("status report")
+        && lower.contains("generated at")
+        && lower.contains("<programid:4>lotw")
+        && lower.contains("<app_lotw_eof>")
+}
+
 /// Legge la risposta di LoTW: ADIF con `<eoh>` (e con `qso_query` anche `<APP_LoTW_EOF>`), altrimenti la pagina d'errore.
+/// Per la prova d'accesso basta lo «Status Report» con `<APP_LoTW_EOF>`: LoTW non mette `<eoh>` senza `qso_query`.
 pub fn parse_report(text: &str, with_records: bool) -> Result<Report, FetchError> {
     let lower = text.to_ascii_lowercase();
     let Some(eoh) = lower.find("<eoh>") else {
+        if !with_records && is_access_status_report(text) {
+            return Ok(Report { qsos: Vec::new(), last_qsl: None });
+        }
         return Err(FetchError::Login(html_message(text)));
     };
     if with_records && !lower.contains("<app_lotw_eof>") {
@@ -391,6 +406,11 @@ mod tests {
         assert!(matches!(parse_report(&ok.replace("<APP_LoTW_EOF>", ""), true), Err(FetchError::Service(_))));
         // la prova senza record: basta l'intestazione
         assert!(parse_report("<PROGRAMID:4>LoTW<eoh>", false).is_ok());
+        // senza `qso_query` LoTW risponde con lo Status Report senza `<eoh>`: per la prova va bene cosi',
+        // per lo scarico vero resta un errore di login
+        let status = "ARRL Logbook of the World Status Report\r\nGenerated at 2026-12-13 20:39:36\r\nfor PU2XYV\r\nQuery:\r\n    QSL ONLY: YES\r\nQSL RX SINCE: 2026-12-05 01:55:06 (system supplied default)\r\n\r\n<PROGRAMID:4>LoTW\r\n<APP_LoTW_EOF>\r\n";
+        assert!(parse_report(status, false).is_ok());
+        assert!(matches!(parse_report(status, true), Err(FetchError::Login(_))));
     }
 
     #[test]
