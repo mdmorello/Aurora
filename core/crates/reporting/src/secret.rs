@@ -1,7 +1,8 @@
 //! Segreti (la password di eQSL) protetti dal sistema, mai in chiaro nei file, nel registro o nelle risposte dell'API.
 //!
 //! Su Windows si usa la protezione dei dati dell'utente (DPAPI, `CryptProtectData`): il file contiene solo il testo cifrato e si puo' leggere soltanto
-//! dallo stesso utente di Windows, sullo stesso PC. Altrove la protezione non c'e' e il segreto non si puo' salvare (la voce resta spenta).
+//! dallo stesso utente di Windows, sullo stesso PC. Su Linux i segreti vengono conservati nel portachiavi del sistema via Secret Service
+//! (gnome-keyring, KWallet e servizi compatibili). Su macOS la protezione non e' ancora implementata.
 
 use std::{
     collections::BTreeMap,
