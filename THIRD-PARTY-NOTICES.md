@@ -8,6 +8,7 @@ Aurora (© 2026 Tiziano Cassone, IU3WJQ) e' software libero: si puo' ridistribui
 |---|---|---|
 | [Tauri](https://tauri.app) 2 e i suoi plugin | MIT o Apache-2.0 | il programma Windows (finestra, vassoio, avvio automatico, notifiche) |
 | [Tokio](https://tokio.rs), [Axum](https://github.com/tokio-rs/axum), Hyper, Serde e le altre librerie Rust | MIT o Apache-2.0 (alcune BSD, ISC, Zlib, Unicode, MPL-2.0) | il core |
+| [secret-service](https://crates.io/crates/secret-service), [zbus](https://crates.io/crates/zbus) e relative dipendenze | MIT o Apache-2.0 (oltre alle licenze permissive elencate in `docs/licenze-terze-parti.md`) | archivio credenziali Linux via Secret Service / D-Bus |
 | [SQLite](https://www.sqlite.org) tramite `rusqlite` | dominio pubblico (SQLite), MIT (rusqlite) | gli archivi |
 | [cpal](https://github.com/RustAudio/cpal) | Apache-2.0 | l'ingresso audio per la cascata |
 | [minisign-verify](https://github.com/jedisct1/rust-minisign-verify) | MIT | la verifica della firma degli aggiornamenti |
